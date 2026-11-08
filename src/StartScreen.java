@@ -1,0 +1,260 @@
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.*;
+import java.io.*;
+import java.net.*;
+
+public class StartScreen extends JFrame {
+
+    // src/images/start/background.png
+    private final Image background = new ImageIcon(
+            StartScreen.class.getResource("/images/start/background.png")).getImage();
+
+    private final JPanel screen = new JPanel(null) {
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            g.drawImage(background, 0, 0, 715, 390, this);
+        }
+    };
+
+    private final JLabel title = new JLabel("WASD", SwingConstants.CENTER);
+    private final JLabel subtitle = new JLabel(
+            "2~4인 협동 키보드 게임", SwingConstants.CENTER);
+
+    private final JButton host = new JButton("호스트");
+    private final JButton join = new JButton("참여하기");
+    private final JButton exit = new JButton("종료");
+    private final JButton settings = new JButton("설정");
+
+    private boolean connecting;
+
+    public StartScreen() {
+        setTitle("WASD - 시작 화면");
+        setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        setResizable(false);
+        screen.setPreferredSize(new Dimension(715, 390));
+        setContentPane(screen);
+
+        screen.add(title);
+        screen.add(subtitle);
+        screen.add(host);
+        screen.add(join);
+        screen.add(exit);
+        screen.add(settings);
+
+        host.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                openHostDialog();
+            }
+        });
+        join.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                openJoinDialog();
+            }
+        });
+        exit.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                dispose();
+            }
+        });
+        settings.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                JOptionPane.showMessageDialog(
+                        StartScreen.this, "설정은 이후에 구현합니다.");
+            }
+        });
+
+        title.setFont(new Font("Malgun Gothic", Font.BOLD, 44));
+        title.setForeground(new Color(9, 49, 106));
+        title.setBounds(0, 46, 715, 66);
+        subtitle.setFont(new Font("Malgun Gothic", Font.BOLD, 17));
+        subtitle.setForeground(new Color(9, 49, 106));
+        subtitle.setBounds(0, 114, 715, 28);
+
+        host.setBounds(215, 152, 285, 49);
+        join.setBounds(215, 215, 285, 49);
+        exit.setBounds(215, 278, 285, 49);
+        settings.setBounds(640, 11, 65, 30);
+
+        // 이미지는 글자가 포함된 버튼 PNG이다.
+        host.setIcon(new ImageIcon(getClass().getResource("/images/start/host.png")));
+        join.setIcon(new ImageIcon(getClass().getResource("/images/start/join.png")));
+        exit.setIcon(new ImageIcon(getClass().getResource("/images/start/exit.png")));
+        settings.setIcon(new ImageIcon(getClass().getResource("/images/start/settings.png")));
+
+        for (JButton b : new JButton[]{host, join, exit, settings}) {
+            b.setText(""); // 버튼 이미지 안에 이미 글자가 있음
+            b.setBorderPainted(false);
+            b.setContentAreaFilled(false);
+            b.setFocusPainted(false);
+            b.setOpaque(false);
+            b.setMargin(new Insets(0, 0, 0, 0));
+        }
+
+        pack();
+        setLocationRelativeTo(null);
+    }
+
+    private void openHostDialog() {
+        JTextField ip = new JTextField("127.0.0.1", 15);
+        JTextField port = new JTextField("5000", 8);
+        JPanel fields = new JPanel(new GridLayout(2, 2, 5, 5));
+        fields.add(new JLabel("서버 IP"));
+        fields.add(ip);
+        fields.add(new JLabel("PORT"));
+        fields.add(port);
+
+        int option = JOptionPane.showConfirmDialog(
+                this, fields, "호스트 서버 설정",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (option != JOptionPane.OK_OPTION) return;
+
+        Integer number = validPort(port.getText());
+        if (ip.getText().trim().isEmpty() || number == null) {
+            showInputError();
+            return;
+        }
+        ServerScreen server = new ServerScreen(ip.getText().trim(), number);
+        server.setVisible(true);
+    }
+
+    private void openJoinDialog() {
+        if (connecting) return;
+        JTextField name = new JTextField("사용자", 15);
+        JTextField ip = new JTextField("127.0.0.1", 15);
+        JTextField port = new JTextField("5000", 8);
+        JPanel fields = new JPanel(new GridLayout(3, 2, 5, 5));
+        fields.add(new JLabel("닉네임"));
+        fields.add(name);
+        fields.add(new JLabel("서버 IP"));
+        fields.add(ip);
+        fields.add(new JLabel("PORT"));
+        fields.add(port);
+
+        int option = JOptionPane.showConfirmDialog(
+                this, fields, "서버 참여",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (option != JOptionPane.OK_OPTION) return;
+
+        String nickname = name.getText().trim();
+        String address = ip.getText().trim();
+        Integer number = validPort(port.getText());
+        if (number == null || address.isEmpty()
+                || nickname.isEmpty() || nickname.length() > 12
+                || nickname.contains("|") || nickname.contains("\t")
+                || nickname.contains("\n") || nickname.contains("\r")) {
+            showInputError();
+            return;
+        }
+        connectAndEnter(address, number, nickname);
+    }
+
+    // 서버 연결과 닉네임 확인 후 대기방에 동일한 소켓 전달
+    private void connectAndEnter(String ip, int port, String nickname) {
+        connecting = true;
+        join.setEnabled(false);
+
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                Socket socket = null;
+                boolean handedOver = false;
+                try {
+                    socket = new Socket();
+                    socket.connect(new InetSocketAddress(ip, port), 5000);
+                    socket.setSoTimeout(5000);
+                    DataInputStream input = new DataInputStream(socket.getInputStream());
+                    DataOutputStream output = new DataOutputStream(socket.getOutputStream());
+                    output.writeUTF("/login " + nickname);
+                    output.flush();
+
+                    String reply = input.readUTF();
+                    if (!reply.startsWith("LOGIN_OK|")) {
+                        String error = reply.startsWith("ERROR|")
+                                ? reply.substring(6)
+                                : "서버의 응답이 올바르지 않습니다.";
+                        throw new IOException(error);
+                    }
+                    String confirmedName = reply.substring(9);
+                    if (confirmedName.isEmpty()) {
+                        throw new IOException("닉네임 확인에 실패했습니다.");
+                    }
+                    socket.setSoTimeout(0);
+                    Socket connectedSocket = socket;
+
+                    SwingUtilities.invokeAndWait(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (!isDisplayable()) {
+                                try {
+                                    connectedSocket.close();
+                                } catch (IOException ignored) { }
+                                return;
+                            }
+                            LobbyScreen lobby = new LobbyScreen(
+                                    ip, port, confirmedName, connectedSocket,
+                                    input, output);
+                            lobby.setLocationRelativeTo(StartScreen.this);
+                            lobby.setVisible(true);
+                            dispose();
+                        }
+                    });
+                    handedOver = !socket.isClosed();
+                } catch (Exception e) {
+                    final String message = e.getMessage();
+                    SwingUtilities.invokeLater(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (isDisplayable()) {
+                                JOptionPane.showMessageDialog(
+                                        StartScreen.this,
+                                        "서버에 참가하지 못했습니다.\n" + message,
+                                        "접속 실패", JOptionPane.ERROR_MESSAGE);
+                            }
+                        }
+                    });
+                } finally {
+                    if (!handedOver && socket != null) {
+                        try { socket.close(); } catch (IOException ignored) { }
+                    }
+                    SwingUtilities.invokeLater(new Runnable() {
+                        @Override
+                        public void run() {
+                            connecting = false;
+                            if (isDisplayable()) join.setEnabled(true);
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    private static Integer validPort(String value) {
+        try {
+            int result = Integer.parseInt(value.trim());
+            return result >= 1 && result <= 65535 ? result : null;
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    private void showInputError() {
+        JOptionPane.showMessageDialog(this,
+                "IP, 1~65535 포트, 닉네임(1~12자)을 확인하세요.",
+                "입력 오류", JOptionPane.ERROR_MESSAGE);
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(new Runnable() {
+            @Override
+            public void run() {
+                new StartScreen().setVisible(true);
+            }
+        });
+    }
+}
