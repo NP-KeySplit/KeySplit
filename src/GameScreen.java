@@ -8,19 +8,9 @@ final class GameScreen extends JPanel {
     private static final Color TEXT = new Color(233, 242, 255);
     private static final Color MUTED = new Color(179, 202, 231);
 
-    // #은 벽, S는 시작 위치, G는 도착점이다.
-    private static final String[] MAP = {
-            "###############",
-            "#S....#.......#",
-            "#.###.#.#####.#",
-            "#...#...#...#.#",
-            "###.#####.#.#.#",
-            "#.........#..G#",
-            "###############"
-    };
-
     private final JLabel keys = new JLabel();
     private final JLabel status = new JLabel();
+    private final MapPanel mapPanel;
 
     GameScreen(Image mascot, ActionListener leaveListener) {
         setLayout(new BorderLayout(0, 10));
@@ -40,7 +30,8 @@ final class GameScreen extends JPanel {
         header.add(title, BorderLayout.WEST);
         header.add(keys, BorderLayout.EAST);
         add(header, BorderLayout.NORTH);
-        add(new GameMap(mascot), BorderLayout.CENTER);
+        mapPanel = new MapPanel(mascot);
+        add(mapPanel, BorderLayout.CENTER);
 
         JButton leave = new JButton("나가기");
         leave.setFocusable(false);
@@ -56,22 +47,31 @@ final class GameScreen extends JPanel {
 
     void start(String assignedKeys) {
         keys.setText("내 담당 키   " + assignedKeys.replace(",", "  "));
-        setStatus("담당 키를 누르면 입력 상태가 여기에 표시됩니다.");
+        setPosition(GameMap.START_COLUMN, GameMap.START_ROW);
+        setStatus("담당 키를 눌러 캐릭터를 한 칸씩 이동하세요.");
+    }
+
+    void setPosition(int column, int row) {
+        mapPanel.column = column;
+        mapPanel.row = row;
+        mapPanel.repaint();
     }
 
     void setStatus(String message) {
         status.setText(message);
     }
 
-    private static final class GameMap extends JPanel {
+    private static final class MapPanel extends JPanel {
         private static final Color FLOOR = new Color(25, 52, 88);
         private static final Color GRID = new Color(32, 62, 100);
         private static final Color WALL = new Color(55, 88, 131);
         private static final Color GOAL = new Color(47, 132, 106);
 
         private final Image mascot;
+        private int column = GameMap.START_COLUMN;
+        private int row = GameMap.START_ROW;
 
-        GameMap(Image mascot) {
+        MapPanel(Image mascot) {
             this.mascot = mascot;
             setOpaque(false);
         }
@@ -79,17 +79,17 @@ final class GameScreen extends JPanel {
         @Override
         protected void paintComponent(Graphics g) {
             super.paintComponent(g);
-            int columns = MAP[0].length();
-            int tile = Math.min(getWidth() / columns, getHeight() / MAP.length);
-            int left = (getWidth() - columns * tile) / 2;
-            int top = (getHeight() - MAP.length * tile) / 2;
+            int tile = Math.min(getWidth() / GameMap.COLUMNS, getHeight() / GameMap.ROWS);
+            int left = (getWidth() - GameMap.COLUMNS * tile) / 2;
+            int top = (getHeight() - GameMap.ROWS * tile) / 2;
 
-            for (int row = 0; row < MAP.length; row++) {
-                for (int column = 0; column < columns; column++) {
-                    drawTile(g, MAP[row].charAt(column),
-                            left + column * tile, top + row * tile, tile);
+            for (int r = 0; r < GameMap.ROWS; r++) {
+                for (int c = 0; c < GameMap.COLUMNS; c++) {
+                    drawTile(g, GameMap.tileAt(c, r), left + c * tile, top + r * tile, tile);
                 }
             }
+            g.drawImage(mascot, left + column * tile + 3, top + row * tile + 4,
+                    tile - 6, tile - 8, this);
         }
 
         private void drawTile(Graphics g, char cell, int x, int y, int size) {
@@ -104,9 +104,7 @@ final class GameScreen extends JPanel {
             }
             g.fillRect(x + 1, y + 1, size - 2, size - 2);
 
-            if (cell == 'S') {
-                g.drawImage(mascot, x + 3, y + 4, size - 6, size - 8, this);
-            } else if (cell == 'G') {
+            if (cell == 'G') {
                 g.setColor(TEXT);
                 g.setFont(getFont().deriveFont(Font.BOLD, 12f));
                 FontMetrics metrics = g.getFontMetrics();
