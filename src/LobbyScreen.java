@@ -26,6 +26,8 @@ public class LobbyScreen extends JFrame {
 
     private final ImageIcon boogiIcon = new ImageIcon(
             LobbyScreen.class.getResource("/images/mascot/boogi_117x105.png"));
+    private final GameScreen gameScreen;
+    private final JFrame gameWindow;
 
     private final JLabel[] nickLabels = new JLabel[4];
     private final JPanel[] tiles = new JPanel[4];
@@ -62,6 +64,18 @@ public class LobbyScreen extends JFrame {
         this.socket = socket;
         this.input = input;
         this.output = output;
+
+        ActionListener leaveListener = new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                closeAndReturn();
+            }
+        };
+        gameScreen = new GameScreen(boogiIcon.getImage(), leaveListener);
+        gameWindow = new JFrame("WASD - " + nickname + "의 게임");
+        gameWindow.setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
+        gameWindow.setResizable(false);
+        gameWindow.setContentPane(gameScreen);
 
         setTitle("WASD - " + nickname + "의 대기방");
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
@@ -100,12 +114,7 @@ public class LobbyScreen extends JFrame {
         screen.add(status);
 
         backButton.setFocusable(false);
-        backButton.addActionListener(new ActionListener() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                closeAndReturn();
-            }
-        });
+        backButton.addActionListener(leaveListener);
         screen.add(backButton);
 
         resetButton.setEnabled(false);
@@ -128,7 +137,7 @@ public class LobbyScreen extends JFrame {
         });
         screen.add(startButton);
 
-        screen.addKeyListener(new KeyAdapter() {
+        KeyAdapter keyListener = new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {
                 char key = Character.toUpperCase(e.getKeyChar());
@@ -146,9 +155,11 @@ public class LobbyScreen extends JFrame {
                     send("KEY " + key + " UP");
                 }
             }
-        });
+        };
+        screen.addKeyListener(keyListener);
+        gameScreen.addKeyListener(keyListener);
 
-        screen.addFocusListener(new FocusAdapter() {
+        FocusAdapter focusListener = new FocusAdapter() {
             @Override
             public void focusLost(FocusEvent e) {
                 for (char key : pressed) {
@@ -156,18 +167,29 @@ public class LobbyScreen extends JFrame {
                 }
                 pressed.clear();
             }
-        });
+        };
+        screen.addFocusListener(focusListener);
+        gameScreen.addFocusListener(focusListener);
 
-        addWindowListener(new WindowAdapter() {
+        WindowAdapter windowListener = new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
                 closeConnection();
+                if (e.getWindow() == gameWindow) {
+                    dispose();
+                }
             }
             @Override
             public void windowActivated(WindowEvent e) {
-                screen.requestFocusInWindow();
+                if (e.getWindow() == gameWindow) {
+                    gameScreen.requestFocusInWindow();
+                } else {
+                    screen.requestFocusInWindow();
+                }
             }
-        });
+        };
+        addWindowListener(windowListener);
+        gameWindow.addWindowListener(windowListener);
 
         // 715x390 고정 위치
         info.setBounds(18, 18, 215, 31);
@@ -212,7 +234,7 @@ public class LobbyScreen extends JFrame {
         startReceiving();
     }
 
-    // 새로 연결하지 않고 기존 소켓으로 수신
+    // 수신 스레드는 기존 소켓에서 읽고, 화면 변경은 Swing 이벤트 스레드에 맡긴다.
     private void startReceiving() {
         new Thread(new Runnable() {
             @Override
@@ -225,7 +247,7 @@ public class LobbyScreen extends JFrame {
                 } catch (IOException e) {
                     if (!closing) {
                         SwingUtilities.invokeLater(() ->
-                                status.setText("연결 끊김: " + e.getMessage()));
+                                showStatus("서버와 연결이 끊겼습니다."));
                     }
                 } finally {
                     closeConnection();
@@ -281,19 +303,30 @@ public class LobbyScreen extends JFrame {
         } else if (line.equals("GAME_STATE|STARTED")) {
             gameStarted = true;
             updateButtons();
-            status.setText("게임 시작 신호 수신! (게임 화면은 추후 구현)");
+            if (!gameWindow.isVisible()) {
+                gameScreen.start(assignedKeys);
+                gameWindow.pack();
+                gameWindow.setLocation(getLocation());
+                setVisible(false);
+                gameWindow.setVisible(true);
+            }
 
         } else if (line.equals("GAME_STATE|WAITING")) {
             gameStarted = false;
             updateButtons();
+            if (gameWindow.isVisible()) {
+                setLocation(gameWindow.getLocation());
+                gameWindow.dispose();
+                setVisible(true);
+            }
 
         } else if (line.startsWith("STATUS|")) {
-            status.setText(line.substring(7));
+            showStatus(line.substring(7));
 
         } else if (line.startsWith("INPUT|")) {
             String[] parts = line.split("\\|", -1);
             if (parts.length >= 4) {
-                status.setText(parts[1] + " : " + parts[2] + " " + parts[3]);
+                showStatus(parts[1] + " : " + parts[2] + " " + parts[3]);
             }
 
         } else if (line.startsWith("ERROR|")) {
@@ -301,7 +334,19 @@ public class LobbyScreen extends JFrame {
             resetButton.setEnabled(false);
             startButton.setEnabled(false);
         }
-        screen.requestFocusInWindow();
+        if (gameStarted) {
+            gameScreen.requestFocusInWindow();
+        } else {
+            screen.requestFocusInWindow();
+        }
+    }
+
+    private void showStatus(String message) {
+        if (gameStarted) {
+            gameScreen.setStatus(message);
+        } else {
+            status.setText(message);
+        }
     }
 
     private void updateButtons() {
@@ -324,6 +369,7 @@ public class LobbyScreen extends JFrame {
 
     private void closeAndReturn() {
         closeConnection();
+        gameWindow.dispose();
         dispose();
         new StartScreen().setVisible(true);
     }
