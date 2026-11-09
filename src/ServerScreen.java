@@ -28,6 +28,7 @@ public class ServerScreen extends JFrame {
 
     private volatile boolean running;
     private boolean gameStarted;
+    private Point position = new Point(GameMap.START_COLUMN, GameMap.START_ROW);
     private ServerSocket serverSocket;
 
     public ServerScreen(String ip, int port) {
@@ -360,11 +361,35 @@ public class ServerScreen extends JFrame {
                 return;
             }
 
+            position = new Point(GameMap.START_COLUMN, GameMap.START_ROW);
             gameStarted = true;
             append("[게임 시작] 참가자 "
                     + count + "명 / 시작 신호 전송");
 
             broadcast("GAME_STATE|STARTED");
+            broadcastPosition();
+        }
+    }
+
+    private void broadcastPosition() {
+        broadcast("POSITION|" + position.x + "|" + position.y);
+    }
+
+    private void handleKeyInput(ClientHandler user, String key, String state) {
+        synchronized (users) {
+            // 키 권한 확인부터 좌표 갱신과 전송까지 순서대로 처리한다.
+            if (user.assignedKeys.indexOf(key) < 0) return;
+
+            append("[키 입력] " + user.nickname + " : " + key + " " + state);
+            broadcast("INPUT|" + user.nickname + "|" + key + "|" + state);
+
+            if (gameStarted && state.equals("DOWN")) {
+                Point next = GameMap.move(position, key.charAt(0));
+                if (!next.equals(position)) {
+                    position = next;
+                    broadcastPosition();
+                }
+            }
         }
     }
 
@@ -533,18 +558,7 @@ public class ServerScreen extends JFrame {
                             continue;
                         }
 
-                        // 자신에게 배정되지 않은 키는 무시
-                        if (assignedKeys.indexOf(key) < 0) {
-                            continue;
-                        }
-
-                        append("[키 입력] "
-                                + nickname + " : "
-                                + key + " " + state);
-
-                        broadcast("INPUT|"
-                                + nickname + "|"
-                                + key + "|" + state);
+                        handleKeyInput(this, key, state);
                     }
                 }
 

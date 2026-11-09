@@ -329,6 +329,21 @@ public class LobbyScreen extends JFrame {
                 showStatus(parts[1] + " : " + parts[2] + " " + parts[3]);
             }
 
+        } else if (gameStarted && line.startsWith("POSITION|")) {
+            String[] parts = line.split("\\|", -1);
+            if (parts.length == 3) {
+                try {
+                    int column = Integer.parseInt(parts[1]);
+                    int row = Integer.parseInt(parts[2]);
+                    if (column >= 0 && column < GameMap.COLUMNS
+                            && row >= 0 && row < GameMap.ROWS) {
+                        gameScreen.setPosition(column, row);
+                    }
+                } catch (NumberFormatException ignored) {
+                    // 잘못된 좌표는 무시하고 기존 위치를 유지한다.
+                }
+            }
+
         } else if (line.startsWith("ERROR|")) {
             status.setText(line.substring(6));
             resetButton.setEnabled(false);
