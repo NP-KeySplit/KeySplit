@@ -20,12 +20,14 @@ public class LobbyScreen extends JFrame {
         @Override
         protected void paintComponent(Graphics g) {
             super.paintComponent(g);
-            g.drawImage(background, 0, 0, 715, 390, this);
+            g.drawImage(background, 0, 0, getWidth(), getHeight(), this);
         }
     };
 
     private final ImageIcon boogiIcon = new ImageIcon(
             LobbyScreen.class.getResource("/images/mascot/boogi_117x105.png"));
+    private final ImageIcon lobbyBoogiIcon = new ImageIcon(
+            boogiIcon.getImage().getScaledInstance(70, 63, Image.SCALE_SMOOTH));
     private final GameScreen gameScreen;
     private final JFrame gameWindow;
 
@@ -41,6 +43,11 @@ public class LobbyScreen extends JFrame {
     private final JButton backButton = new JButton("뒤로가기");
     private final JButton resetButton = new JButton("키 배정 리셋");
     private final JButton startButton = new JButton("게임 시작");
+
+    // 강의 JavaChatClientView와 같은 채팅 출력 영역, 입력칸, 전송 버튼.
+    private final JTextArea chatArea = new JTextArea();
+    private final JTextField chatInput = new JTextField();
+    private final JButton chatSendButton = new JButton("전송");
 
     private final Set<Character> pressed = new HashSet<>();
     private final Object writeLock = new Object();
@@ -112,6 +119,7 @@ public class LobbyScreen extends JFrame {
             nickLabels[i] = nick;
         }
         screen.add(status);
+        buildChatPanel();
 
         backButton.setFocusable(false);
         backButton.addActionListener(leaveListener);
@@ -184,7 +192,7 @@ public class LobbyScreen extends JFrame {
                 if (e.getWindow() == gameWindow) {
                     gameScreen.requestFocusInWindow();
                 } else {
-                    screen.requestFocusInWindow();
+                    chatInput.requestFocusInWindow();
                 }
             }
         };
@@ -199,12 +207,12 @@ public class LobbyScreen extends JFrame {
         heading.setFont(new Font("Malgun Gothic", Font.BOLD, 27));
 
         for (int i = 0; i < 4; i++) {
-            tiles[i].setBounds(18 + i * 172, 74, 161, 220);
-            avatars[i].setBounds(22, 10, 117, 105);
+            tiles[i].setBounds(18 + (i % 2) * 172, 74 + (i / 2) * 115, 161, 110);
+            avatars[i].setBounds(10, 7, 70, 63);
             avatars[i].setFont(new Font("Malgun Gothic", Font.PLAIN, 14));
-            keyLabels[i].setBounds(33, 124, 95, 42);
+            keyLabels[i].setBounds(88, 20, 61, 38);
             keyLabels[i].setFont(new Font("Dialog", Font.BOLD, 17));
-            nickLabels[i].setBounds(8, 175, 145, 35);
+            nickLabels[i].setBounds(8, 75, 145, 27);
             nickLabels[i].setFont(new Font("Malgun Gothic", Font.PLAIN, 14));
         }
 
@@ -232,6 +240,72 @@ public class LobbyScreen extends JFrame {
         pack();
         setLocationByPlatform(true);
         startReceiving();
+    }
+
+    private void buildChatPanel() {
+        JPanel chatPanel = new JPanel(new BorderLayout(6, 6));
+        chatPanel.setBounds(373, 74, 324, 225);
+        chatPanel.setBorder(BorderFactory.createTitledBorder("로비 채팅"));
+        screen.add(chatPanel);
+
+        Font chatFont = new Font("Malgun Gothic", Font.PLAIN, 13);
+        chatArea.setFont(chatFont);
+        chatArea.setEditable(false);
+        chatArea.setLineWrap(true);
+        chatArea.setWrapStyleWord(true);
+        chatPanel.add(new JScrollPane(chatArea), BorderLayout.CENTER);
+
+        JPanel bottom = new JPanel(new BorderLayout(0, 6));
+        JLabel guide = new JLabel("귓속말: /to 닉네임 내용");
+        guide.setFont(chatFont.deriveFont(11f));
+        bottom.add(guide, BorderLayout.NORTH);
+        JPanel inputPanel = new JPanel(new BorderLayout(6, 0));
+        chatInput.setFont(chatFont);
+        chatInput.setToolTipText("전체 채팅 또는 /to 닉네임 내용 (내용 1~200자)");
+        inputPanel.add(chatInput, BorderLayout.CENTER);
+        chatSendButton.setFocusable(false);
+        inputPanel.add(chatSendButton, BorderLayout.EAST);
+        bottom.add(inputPanel, BorderLayout.CENTER);
+        chatPanel.add(bottom, BorderLayout.SOUTH);
+
+        // 강의의 Myaction처럼 버튼과 Enter에 같은 이벤트 처리 객체를 연결한다.
+        ChatAction action = new ChatAction();
+        chatSendButton.addActionListener(action);
+        chatInput.addActionListener(action);
+    }
+
+    private class ChatAction implements ActionListener {
+        @Override
+        public void actionPerformed(ActionEvent e) {
+            if (!connected || closing || gameStarted) return;
+            String text = chatInput.getText();
+            if (text.contains("\n") || text.contains("\r")) {
+                appendChat("[시스템] 채팅은 한 줄로 입력해 주세요.");
+                return;
+            }
+            text = text.trim();
+            if (text.isEmpty()) return;
+
+            if (text.equals("/to") || text.startsWith("/to ")) {
+                // 강의의 /to 명령을 서버에서 해석한다. 본문 길이도 서버에서 검사한다.
+                send(text);
+            } else {
+                if (text.length() > 200) {
+                    appendChat("[시스템] 채팅은 1~200자로 입력해 주세요.");
+                    return;
+                }
+                send("/chat " + text);
+            }
+            // 내 메시지도 서버에서 돌아왔을 때만 출력하여 중복 표시를 막는다.
+            if (connected && !closing) chatInput.setText("");
+            chatInput.requestFocusInWindow();
+        }
+    }
+
+    // 수신 처리는 EDT에서 호출된다. 강의의 AppendText와 동일하게 마지막으로 스크롤한다.
+    private void appendChat(String message) {
+        chatArea.append(message + "\n");
+        chatArea.setCaretPosition(chatArea.getDocument().getLength());
     }
 
     // 수신 스레드는 기존 소켓에서 읽고, 화면 변경은 Swing 이벤트 스레드에 맡긴다.
@@ -262,7 +336,21 @@ public class LobbyScreen extends JFrame {
 
     private void receive(String line) {
         if (closing) return;
-        if (line.startsWith("USERS|")) {
+        if (line.startsWith("CHAT_MESSAGE|")) {
+            String[] parts = line.split("\\|", 4);
+            if (parts.length == 4) {
+                appendChat("[" + parts[1] + "] " + parts[2] + ": " + parts[3]);
+            }
+        } else if (line.startsWith("CHAT_WHISPER|")) {
+            String[] parts = line.split("\\|", 5);
+            if (parts.length == 5) {
+                String direction = parts[2].equals(nickname)
+                        ? "→ " + parts[3] : "← " + parts[2];
+                appendChat("[" + parts[1] + "] [귓속말 " + direction + "] " + parts[4]);
+            }
+        } else if (line.startsWith("CHAT_SYSTEM|")) {
+            appendChat("[시스템] " + line.substring("CHAT_SYSTEM|".length()));
+        } else if (line.startsWith("USERS|")) {
             String[] users = line.split("\\|", -1);
             int count = 0;
             for (int i = 0; i < 4; i++) {
@@ -275,7 +363,7 @@ public class LobbyScreen extends JFrame {
                     avatars[i].setText("프로필");
                 } else {
                     avatars[i].setText("");
-                    avatars[i].setIcon(boogiIcon);
+                    avatars[i].setIcon(lobbyBoogiIcon);
                     count++;
                 }
             }
@@ -349,11 +437,7 @@ public class LobbyScreen extends JFrame {
             resetButton.setEnabled(false);
             startButton.setEnabled(false);
         }
-        if (gameStarted) {
-            gameScreen.requestFocusInWindow();
-        } else {
-            screen.requestFocusInWindow();
-        }
+        // 수신할 때마다 포커스를 이동하면 채팅 타이핑이 끊기므로 이동하지 않는다.
     }
 
     private void showStatus(String message) {
@@ -365,6 +449,8 @@ public class LobbyScreen extends JFrame {
     }
 
     private void updateButtons() {
+        chatInput.setEnabled(connected && !closing && !gameStarted);
+        chatSendButton.setEnabled(connected && !closing && !gameStarted);
         resetButton.setEnabled(connected && playerCount >= 2 && !gameStarted);
         startButton.setEnabled(connected && playerCount >= 2
                 && !assignedKeys.isEmpty() && !gameStarted);
@@ -393,6 +479,10 @@ public class LobbyScreen extends JFrame {
         if (closing) return;
         closing = true;
         connected = false;
+        SwingUtilities.invokeLater(() -> {
+            chatInput.setEnabled(false);
+            chatSendButton.setEnabled(false);
+        });
         if (socket != null) {
             try { socket.close(); } catch (IOException ignored) { }
         }
