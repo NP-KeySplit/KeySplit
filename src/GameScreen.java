@@ -51,7 +51,7 @@ final class GameScreen extends JPanel {
         setStatus("담당 키를 눌러 캐릭터를 한 칸씩 이동하세요.");
     }
 
-    void setPosition(int column, int row) {
+    void setPosition(double column, double row) {
         mapPanel.column = column;
         mapPanel.row = row;
         mapPanel.repaint();
@@ -68,8 +68,8 @@ final class GameScreen extends JPanel {
         private static final Color GOAL = new Color(47, 132, 106);
 
         private final Image mascot;
-        private int column = GameMap.START_COLUMN;
-        private int row = GameMap.START_ROW;
+        private double column = GameMap.START_COLUMN;
+        private double row = GameMap.START_ROW;
 
         MapPanel(Image mascot) {
             this.mascot = mascot;
@@ -88,7 +88,7 @@ final class GameScreen extends JPanel {
                     drawTile(g, GameMap.tileAt(c, r), left + c * tile, top + r * tile, tile);
                 }
             }
-            g.drawImage(mascot, left + column * tile + 3, top + row * tile + 4,
+            g.drawImage(mascot, (int)(left + column * tile + 3), (int)(top + row * tile + 4),
                     tile - 6, tile - 8, this);
         }
 

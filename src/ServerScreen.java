@@ -29,8 +29,14 @@ public class ServerScreen extends JFrame {
 
     private volatile boolean running;
     private boolean gameStarted;
-    private Point position = new Point(GameMap.START_COLUMN, GameMap.START_ROW);
     private ServerSocket serverSocket;
+
+    // 이동 스레드 필드
+    private Thread movementThread;
+    private volatile boolean moving = false;      // 이동 스레드 온/오프 변수
+    private volatile char currentDirection = ' '; // 현재 이동 방향 ('W', 'A', 'S', 'D', 또는 정지 '\0')
+
+    private CharacterPoint position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
 
     public ServerScreen(String ip, int port) {
         this.ip = ip;
@@ -131,6 +137,9 @@ public class ServerScreen extends JFrame {
             Thread accept = new Thread(this::acceptClients);
             accept.setDaemon(true);
             accept.start();
+
+            // 서버 시작 시 이동 스레드도 한 번만 생성하여 대기시킴
+            ensureMovementThread();
 
         } catch (IOException e) {
             status.setText(
@@ -435,7 +444,9 @@ public class ServerScreen extends JFrame {
                 return;
             }
 
-            position = new Point(GameMap.START_COLUMN, GameMap.START_ROW);
+            position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
+            moving = false;
+            currentDirection = ' ';
             gameStarted = true;
             append("[게임 시작] 참가자 "
                     + count + "명 / 시작 신호 전송");
@@ -451,25 +462,79 @@ public class ServerScreen extends JFrame {
 
     private void handleKeyInput(ClientHandler user, String key, String state) {
         synchronized (users) {
-            // 키 권한 확인부터 좌표 갱신과 전송까지 순서대로 처리한다.
             if (user.assignedKeys.indexOf(key) < 0) return;
 
             append("[키 입력] " + user.nickname + " : " + key + " " + state);
             broadcast("INPUT|" + user.nickname + "|" + key + "|" + state);
 
-            if (gameStarted && state.equals("DOWN")) {
-                Point next = GameMap.move(position, key.charAt(0));
-                if (!next.equals(position)) {
-                    position = next;
-                    broadcastPosition();
+            if (!gameStarted) return;
+
+            if (state.equals("DOWN")) {
+                char dir = key.charAt(0);
+
+                // 이미 같은 방향으로 계속 전진 중이면 중복 입력 무시
+                if (moving && currentDirection == dir) {
+                    return;
+                }
+
+                // 새로운 방향으로 전환하고 연속 이동 시작
+                currentDirection = dir;
+                moving = true;
+                moveCharacter(dir);
+            }
+            // UP 상태일 때는 멈추지 않고 기존 방향으로 계속 이동해야 하므로 별도 처리 없음
+        }
+    }
+
+    // 캐릭터 이동 스레드 메서드
+    private synchronized void ensureMovementThread() {
+        if (movementThread != null && movementThread.isAlive()) {
+            return;
+        }
+
+        movementThread = new Thread(() -> {
+            while (running) {
+                try {
+                    Thread.sleep(80); // 150ms마다 체크 및 이동
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+
+                // 온/오프 변수가 꺼져있으면 이동하지 않음
+                if (!moving) continue;
+
+                synchronized (users) {
+                    char dir = currentDirection;
+                    if (gameStarted && moving && dir != ' ') {
+                        moveCharacter(dir);
+                    }
                 }
             }
+        });
+
+        movementThread.setDaemon(true);
+        movementThread.start();
+    }
+
+    private void moveCharacter(char direction) {
+        CharacterPoint next = GameMap.move(position, direction);
+        if (!next.equals(position)) {
+            position = next;
+            broadcastPosition();
         }
     }
 
     // 서버 종료
     private void stopServer() {
         running = false;
+        moving = false;
+        currentDirection = ' ';
+
+        // 서버종료시 이동스레드 깨워서 예외처리로 스레드 종료시키기용
+        if (movementThread != null) {
+            movementThread.interrupt();
+        }
 
         if (serverSocket != null) {
             try {
@@ -663,6 +728,8 @@ public class ServerScreen extends JFrame {
                         append("[퇴장] " + nickname);
                         resetKeys();
                         gameStarted = false;
+                        moving = false;          // 이동 스레드 정지
+                        currentDirection = ' ';  // 이동 방향 초기화
 
                         broadcastUsersAndKeys();
                         broadcast("GAME_STATE|WAITING");

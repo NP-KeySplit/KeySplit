@@ -4,6 +4,7 @@ final class GameMap {
     static final int START_COLUMN = 1;
     static final int START_ROW = 1;
 
+    private static final double MARGIN = 0.15; //  캐릭터 히트박스 작게 조정
     // #은 벽, .은 바닥, G는 도착점이다.
     private static final String[] TILES = {
             "###############",
@@ -25,30 +26,52 @@ final class GameMap {
         return TILES[row].charAt(column);
     }
 
-    static Point move(Point position, char key) {
-        int column = position.x;
-        int row = position.y;
+    static CharacterPoint move(CharacterPoint position, char key) {
+        double nextX = position.x;
+        double nextY = position.y;
+        double step = 0.2;
+
         switch (key) {
             case 'W':
-                row--;
+                nextY -= step;
                 break;
             case 'A':
-                column--;
+                nextX -= step;
                 break;
             case 'S':
-                row++;
+                nextY += step;
                 break;
             case 'D':
-                column++;
+                nextX += step;
                 break;
             default:
                 return position;
         }
 
-        if (column < 0 || column >= COLUMNS || row < 0 || row >= ROWS
-                || tileAt(column, row) == '#') {
+        // 소수점 두번째까지 살리고 나머지 정리 (1.2000000000000002 -> 1.2)
+        nextX = Math.round(nextX * 100.0) / 100.0;
+        nextY = Math.round(nextY * 100.0) / 100.0;
+
+        if (isBlocked(nextX, nextY)) {
             return position;
         }
-        return new Point(column, row);
+
+        return new CharacterPoint(nextX, nextY);
+    }
+
+    private static boolean isBlocked(double x, double y) {
+        double left = x + MARGIN;
+        double right = x + 1.0 - MARGIN;
+        double top = y + MARGIN;
+        double bottom = y + 1.0 - MARGIN;
+
+        if (left < 0 || right >= COLUMNS || top < 0 || bottom >= ROWS) {
+            return true;
+        }
+
+        return tileAt((int) left, (int) top) == '#'
+                || tileAt((int) right, (int) top) == '#'
+                || tileAt((int) left, (int) bottom) == '#'
+                || tileAt((int) right, (int) bottom) == '#';
     }
 }
