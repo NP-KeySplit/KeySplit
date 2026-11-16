@@ -421,8 +421,8 @@ public class LobbyScreen extends JFrame {
             String[] parts = line.split("\\|", -1);
             if (parts.length == 3) {
                 try {
-                    int column = Integer.parseInt(parts[1]);
-                    int row = Integer.parseInt(parts[2]);
+                    double column = Double.parseDouble(parts[1]);
+                    double row = Double.parseDouble(parts[2]);
                     if (column >= 0 && column < GameMap.COLUMNS
                             && row >= 0 && row < GameMap.ROWS) {
                         gameScreen.setPosition(column, row);
