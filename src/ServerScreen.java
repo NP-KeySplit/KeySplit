@@ -5,6 +5,7 @@ import java.awt.*;
 import java.awt.event.*;
 import java.io.*;
 import java.net.*;
+import java.text.SimpleDateFormat;
 import java.util.*;
 
 public class ServerScreen extends JFrame {
@@ -249,6 +250,78 @@ public class ServerScreen extends JFrame {
         }
     }
 
+    // 강의의 WriteAll처럼 기존 사용자별 스레드에서 전체 사용자에게 전달한다.
+    private void handleChat(ClientHandler user, String content) {
+        synchronized (users) {
+            if (gameStarted) {
+                user.send("CHAT_SYSTEM|채팅은 로비에서만 사용할 수 있습니다.");
+                return;
+            }
+
+            // 명령어 뒤의 내용 전체를 사용하여 본문에 포함된 |도 유지한다.
+            if (content.contains("\n") || content.contains("\r")) {
+                user.send("CHAT_SYSTEM|채팅은 한 줄로 입력해 주세요.");
+                return;
+            }
+            content = content.trim();
+            if (content.isEmpty() || content.length() > 200) {
+                user.send("CHAT_SYSTEM|채팅은 1~200자로 입력해 주세요.");
+                return;
+            }
+
+            String time = new SimpleDateFormat("HH:mm").format(new Date());
+            broadcast("CHAT_MESSAGE|" + time + "|" + user.nickname + "|" + content);
+            append("[채팅] [" + time + "] " + user.nickname + ": " + content);
+        }
+    }
+
+    // 강의의 /to 처리처럼 Vector에서 대상을 찾아 개별 send로 전달한다.
+    private void handleWhisper(ClientHandler sender, String arguments) {
+        synchronized (users) {
+            if (gameStarted) {
+                sender.send("CHAT_SYSTEM|귓속말은 로비에서만 사용할 수 있습니다.");
+                return;
+            }
+            if (arguments.contains("\n") || arguments.contains("\r")) {
+                sender.send("CHAT_SYSTEM|귓속말은 한 줄로 입력해 주세요.");
+                return;
+            }
+            arguments = arguments.trim();
+            if (arguments.isEmpty() || arguments.indexOf(' ') < 0) {
+                sender.send("CHAT_SYSTEM|사용법: /to 닉네임 내용");
+                return;
+            }
+
+            ClientHandler target = null;
+            // 기존에 허용된 공백 포함 닉네임도 지원한다. 겹치면 가장 긴 이름을 선택한다.
+            for (int i = 0; i < users.size(); i++) {
+                ClientHandler candidate = users.get(i);
+                if (candidate.loggedIn
+                        && arguments.startsWith(candidate.nickname + " ")
+                        && (target == null || candidate.nickname.length() > target.nickname.length())) {
+                    target = candidate;
+                }
+            }
+            if (target == null) {
+                sender.send("CHAT_SYSTEM|대상 닉네임과 내용을 확인해 주세요. 사용법: /to 닉네임 내용");
+                return;
+            }
+
+            String content = arguments.substring(target.nickname.length()).trim();
+            if (content.isEmpty() || content.length() > 200) {
+                sender.send("CHAT_SYSTEM|귓속말은 1~200자로 입력해 주세요.");
+                return;
+            }
+            String time = new SimpleDateFormat("HH:mm").format(new Date());
+            String message = "CHAT_WHISPER|" + time + "|" + sender.nickname
+                    + "|" + target.nickname + "|" + content;
+            target.send(message);
+            if (target != sender) {
+                sender.send(message);
+            }
+        }
+    }
+
     private void resetKeys() {
         synchronized (users) {
             for (ClientHandler user : users) {
@@ -329,6 +402,7 @@ public class ServerScreen extends JFrame {
             }
 
             broadcastUsersAndKeys();
+            broadcast("CHAT_SYSTEM|WASD 키가 배정되었습니다.");
 
             broadcast(
                     "STATUS|WASD 키를 새로 배정했습니다. "
@@ -523,6 +597,7 @@ public class ServerScreen extends JFrame {
 
                     broadcastUsersAndKeys();
                     broadcast("GAME_STATE|WAITING");
+                    broadcast("CHAT_SYSTEM|" + nickname + "님이 입장했습니다.");
 
                     broadcast("STATUS|"
                             + nickname + "님이 입장했습니다.");
@@ -531,11 +606,19 @@ public class ServerScreen extends JFrame {
                 // 이후 대기방 및 게임 메시지 처리
                 while (running && !socket.isClosed()) {
 
-                    String msg = input.readUTF().trim();
+                    String msg = input.readUTF();
 
-                    if (msg.equals("/exit")) {
-                        break;
+                    if (msg.equals("/chat") || msg.startsWith("/chat ")) {
+                        handleChat(this, msg.length() == 5 ? "" : msg.substring(6));
+                        continue;
                     }
+                    if (msg.equals("/to") || msg.startsWith("/to ")) {
+                        handleWhisper(this, msg.length() == 3 ? "" : msg.substring(4));
+                        continue;
+                    }
+
+                    msg = msg.trim();
+                    if (msg.equals("/exit")) break;
 
                     if (msg.equals("/reset_keys")) {
                         assignKeys();
@@ -574,6 +657,9 @@ public class ServerScreen extends JFrame {
                     users.remove(this);
 
                     if (loggedIn) {
+                        if (running) {
+                            broadcast("CHAT_SYSTEM|" + nickname + "님이 퇴장했습니다.");
+                        }
                         append("[퇴장] " + nickname);
                         resetKeys();
                         gameStarted = false;
