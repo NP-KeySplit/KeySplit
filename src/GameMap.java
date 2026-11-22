@@ -1,19 +1,26 @@
 import java.awt.Point;
 
 final class GameMap {
-    static final int START_COLUMN = 1;
-    static final int START_ROW = 1;
+    static final int START_COLUMN = 2;
+    static final int START_ROW = 2;
 
     private static final double MARGIN = 0.15; //  캐릭터 히트박스 작게 조정
     // #은 벽, .은 바닥, G는 도착점이다.
     private static final String[] TILES = {
-            "###############",
-            "#.....#.......#",
-            "#.###.#.#####.#",
-            "#...#...#...#.#",
-            "###.#####.#.#.#",
-            "#.........#..G#",
-            "###############"
+            "##############################",
+            "##############################",
+            "##..........##..............##",
+            "##..........##..............##",
+            "##..######..##..##########..##",
+            "##..######..##..##########..##",
+            "##......##......##......##..##",
+            "##......##......##......##..##",
+            "######..##########..##..##..##",
+            "######..##########..##..##..##",
+            "##..................##......##",
+            "##..................##.....G##",
+            "##############################",
+            "##############################"
     };
 
     static final int ROWS = TILES.length;
@@ -53,7 +60,7 @@ final class GameMap {
         nextY = Math.round(nextY * 100.0) / 100.0;
 
         if (isBlocked(nextX, nextY)) {
-            return position;
+            return new CharacterPoint(START_COLUMN, START_ROW); // 벽에 닿으면 시작 위치로 즉시 복귀
         }
 
         return new CharacterPoint(nextX, nextY);

@@ -1,6 +1,7 @@
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import java.awt.*;
+import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 
 final class GameScreen extends JPanel {
@@ -12,9 +13,15 @@ final class GameScreen extends JPanel {
     private final JLabel status = new JLabel();
     private final MapPanel mapPanel;
 
+    private Image crashImage;
+    private double crashX = -1;
+    private double crashY = -1;
+    private boolean showCrash = false;
+    private javax.swing.Timer crashTimer;
+
     GameScreen(Image mascot, ActionListener leaveListener) {
         setLayout(new BorderLayout(0, 10));
-        setPreferredSize(new Dimension(715, 390));
+        setPreferredSize(new Dimension(1000, 600));
         setBorder(new EmptyBorder(14, 20, 14, 20));
         setBackground(NAVY);
         setFocusable(true);
@@ -43,6 +50,8 @@ final class GameScreen extends JPanel {
         footer.add(status, BorderLayout.CENTER);
         footer.add(leave, BorderLayout.EAST);
         add(footer, BorderLayout.SOUTH);
+
+        crashImage = new ImageIcon(GameScreen.class.getResource("/images/crash/crash.png")).getImage();
     }
 
     void start(String assignedKeys) {
@@ -61,7 +70,28 @@ final class GameScreen extends JPanel {
         status.setText(message);
     }
 
-    private static final class MapPanel extends JPanel {
+    public void showCrash(double x, double y) {
+        this.crashX = x;
+        this.crashY = y;
+        this.showCrash = true;
+
+        if (crashTimer != null && crashTimer.isRunning()) {
+            crashTimer.stop();
+        }
+
+        crashTimer = new javax.swing.Timer(300, new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                showCrash = false;
+                repaint();
+            }
+        });
+        crashTimer.setRepeats(false);
+        crashTimer.start();
+        mapPanel.repaint();
+    }
+
+    private  final class MapPanel extends JPanel {
         private static final Color FLOOR = new Color(25, 52, 88);
         private static final Color GRID = new Color(32, 62, 100);
         private static final Color WALL = new Color(55, 88, 131);
@@ -88,8 +118,19 @@ final class GameScreen extends JPanel {
                     drawTile(g, GameMap.tileAt(c, r), left + c * tile, top + r * tile, tile);
                 }
             }
-            g.drawImage(mascot, (int)(left + column * tile + 3), (int)(top + row * tile + 4),
-                    tile - 6, tile - 8, this);
+            if (!showCrash) {
+                g.drawImage(mascot, (int) (left + column * tile + 3), (int) (top + row * tile + 4),
+                        tile - 6, tile - 8, this);
+            }
+
+            if (showCrash && crashImage != null) {
+                g.drawImage(crashImage,
+                        (int) (left + crashX * tile),
+                        (int) (top + crashY * tile),
+                        tile,
+                        tile,
+                        this);
+            }
         }
 
         private void drawTile(Graphics g, char cell, int x, int y, int size) {
@@ -114,4 +155,5 @@ final class GameScreen extends JPanel {
             }
         }
     }
+
 }

@@ -520,9 +520,21 @@ public class ServerScreen extends JFrame {
     private void moveCharacter(char direction) {
         CharacterPoint next = GameMap.move(position, direction);
         if (!next.equals(position)) {
+            double crashX = position.x; // 충돌 위치
+            double crashY = position.y;
+
             position = next;
+            // 벽에 닿아 시작 위치로 복귀하면 이동 정지시킴
+            if (Double.compare(position.x, GameMap.START_COLUMN) == 0
+                    && Double.compare(position.y, GameMap.START_ROW) == 0) {
+                moving = false;
+                currentDirection = ' ';
+                append("[충돌] 벽에 닿아 시작 위치로 복귀했습니다.");
+                broadcast("COLLISION|" + crashX + "|" + crashY);
+            }
             broadcastPosition();
         }
+
     }
 
     // 서버 종료
