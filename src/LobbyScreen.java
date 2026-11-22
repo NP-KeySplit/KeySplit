@@ -432,6 +432,17 @@ public class LobbyScreen extends JFrame {
                 }
             }
 
+        }else if (gameStarted && line.startsWith("COLLISION|")) {
+            String[] parts = line.split("\\|", -1);
+            if (parts.length >= 3) {
+                try {
+                    double crashX = Double.parseDouble(parts[1]);
+                    double crashY = Double.parseDouble(parts[2]);
+                    gameScreen.showCrash(crashX, crashY);
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            return;
         } else if (line.startsWith("ERROR|")) {
             status.setText(line.substring(6));
             resetButton.setEnabled(false);
