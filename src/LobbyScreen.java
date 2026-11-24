@@ -432,7 +432,17 @@ public class LobbyScreen extends JFrame {
                 }
             }
 
-        }else if (gameStarted && line.startsWith("COLLISION|")) {
+        } else if (gameStarted && line.startsWith("DEATH_COUNT|")) {
+            try {
+                int deathCount = Integer.parseInt(line.substring("DEATH_COUNT|".length()));
+                if (deathCount >= 0) {
+                    gameScreen.setDeathCount(deathCount);
+                }
+            } catch (NumberFormatException ignored) {
+                // 잘못된 데스 수를 받으면 기존 표시를 유지한다.
+            }
+
+        } else if (gameStarted && line.startsWith("COLLISION|")) {
             String[] parts = line.split("\\|", -1);
             if (parts.length >= 3) {
                 try {

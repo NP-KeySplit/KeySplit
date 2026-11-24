@@ -37,6 +37,7 @@ public class ServerScreen extends JFrame {
     private volatile char currentDirection = ' '; // 현재 이동 방향 ('W', 'A', 'S', 'D', 또는 정지 '\0')
 
     private CharacterPoint position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
+    private int deathCount;
 
     public ServerScreen(String ip, int port) {
         this.ip = ip;
@@ -445,6 +446,7 @@ public class ServerScreen extends JFrame {
             }
 
             position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
+            deathCount = 0;
             moving = false;
             currentDirection = ' ';
             gameStarted = true;
@@ -531,6 +533,8 @@ public class ServerScreen extends JFrame {
                 currentDirection = ' ';
                 append("[충돌] 벽에 닿아 시작 위치로 복귀했습니다.");
                 broadcast("COLLISION|" + crashX + "|" + crashY);
+                deathCount++;
+                broadcast("DEATH_COUNT|" + deathCount);
             }
             broadcastPosition();
         }
