@@ -1,4 +1,5 @@
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import java.awt.*;
 import java.awt.event.*;
@@ -30,6 +31,7 @@ public class LobbyScreen extends JFrame {
             boogiIcon.getImage().getScaledInstance(70, 63, Image.SCALE_SMOOTH));
     private final GameScreen gameScreen;
     private final JFrame gameWindow;
+    private JDialog resultDialog;
 
     private final JLabel[] nickLabels = new JLabel[4];
     private final JPanel[] tiles = new JPanel[4];
@@ -389,10 +391,15 @@ public class LobbyScreen extends JFrame {
             }
 
         } else if (line.equals("GAME_STATE|STARTED")) {
+            if (resultDialog != null) {
+                JDialog previousResult = resultDialog;
+                resultDialog = null;
+                previousResult.dispose();
+            }
             gameStarted = true;
             updateButtons();
+            gameScreen.start(assignedKeys);
             if (!gameWindow.isVisible()) {
-                gameScreen.start(assignedKeys);
                 gameWindow.pack();
                 gameWindow.setLocation(getLocation());
                 setVisible(false);
@@ -400,12 +407,18 @@ public class LobbyScreen extends JFrame {
             }
 
         } else if (line.equals("GAME_STATE|WAITING")) {
-            gameStarted = false;
-            updateButtons();
-            if (gameWindow.isVisible()) {
-                setLocation(gameWindow.getLocation());
-                gameWindow.dispose();
-                setVisible(true);
+            if (resultDialog == null) {
+                returnToLobby();
+            }
+
+        } else if (gameStarted && line.startsWith("GAME_CLEAR|")) {
+            try {
+                int finalDeaths = Integer.parseInt(line.substring("GAME_CLEAR|".length()));
+                if (finalDeaths >= 0) {
+                    showGameResult(finalDeaths);
+                }
+            } catch (NumberFormatException ignored) {
+                // 잘못된 결과 메시지는 무시한다.
             }
 
         } else if (line.startsWith("STATUS|")) {
@@ -415,6 +428,16 @@ public class LobbyScreen extends JFrame {
             String[] parts = line.split("\\|", -1);
             if (parts.length >= 4) {
                 showStatus(parts[1] + " : " + parts[2] + " " + parts[3]);
+            }
+
+        } else if (gameStarted && line.startsWith("STAGE|")) {
+            try {
+                int stage = Integer.parseInt(line.substring("STAGE|".length()));
+                if (stage >= 1 && stage <= GameMap.LAST_STAGE) {
+                    gameScreen.setStage(stage);
+                }
+            } catch (NumberFormatException ignored) {
+                // 잘못된 스테이지 번호를 받으면 기존 표시를 유지한다.
             }
 
         } else if (gameStarted && line.startsWith("POSITION|")) {
@@ -432,7 +455,17 @@ public class LobbyScreen extends JFrame {
                 }
             }
 
-        }else if (gameStarted && line.startsWith("COLLISION|")) {
+        } else if (gameStarted && line.startsWith("DEATH_COUNT|")) {
+            try {
+                int deathCount = Integer.parseInt(line.substring("DEATH_COUNT|".length()));
+                if (deathCount >= 0) {
+                    gameScreen.setDeathCount(deathCount);
+                }
+            } catch (NumberFormatException ignored) {
+                // 잘못된 데스 수를 받으면 기존 표시를 유지한다.
+            }
+
+        } else if (gameStarted && line.startsWith("COLLISION|")) {
             String[] parts = line.split("\\|", -1);
             if (parts.length >= 3) {
                 try {
@@ -449,6 +482,69 @@ public class LobbyScreen extends JFrame {
             startButton.setEnabled(false);
         }
         // 수신할 때마다 포커스를 이동하면 채팅 타이핑이 끊기므로 이동하지 않는다.
+    }
+
+    private void returnToLobby() {
+        gameStarted = false;
+        pressed.clear();
+        updateButtons();
+        if (gameWindow.isVisible()) {
+            setLocation(gameWindow.getLocation());
+            gameWindow.dispose();
+            setVisible(true);
+        }
+    }
+
+    private void showGameResult(int finalDeaths) {
+        gameStarted = false;
+        pressed.clear();
+
+        JDialog dialog = new JDialog(gameWindow, "게임 클리어!", true);
+        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        dialog.setResizable(false);
+
+        JPanel panel = new JPanel();
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+        panel.setBackground(new Color(16, 37, 71));
+        panel.setBorder(new EmptyBorder(24, 56, 26, 56));
+        panel.setPreferredSize(new Dimension(400, 350));
+
+        JLabel mascot = new JLabel(boogiIcon);
+        mascot.setAlignmentX(Component.CENTER_ALIGNMENT);
+        panel.add(mascot);
+        panel.add(resultLabel("게임 클리어!", 28f, new Color(233, 242, 255)));
+        panel.add(Box.createVerticalStrut(6));
+        panel.add(resultLabel(GameMap.LAST_STAGE + "개 스테이지 완료", 15f, new Color(179, 202, 231)));
+        panel.add(Box.createVerticalStrut(18));
+        panel.add(resultLabel("팀 누적 데스", 15f, new Color(179, 202, 231)));
+        panel.add(resultLabel(finalDeaths + "회", 36f, new Color(255, 209, 102)));
+        panel.add(Box.createVerticalStrut(18));
+
+        JButton back = new JButton("로비로 돌아가기");
+        back.setAlignmentX(Component.CENTER_ALIGNMENT);
+        back.addActionListener(e -> dialog.dispose());
+        panel.add(back);
+
+        dialog.setContentPane(panel);
+        dialog.getRootPane().setDefaultButton(back);
+        dialog.pack();
+        dialog.setLocationRelativeTo(gameWindow);
+        resultDialog = dialog;
+        dialog.setVisible(true);
+        if (resultDialog == dialog) {
+            resultDialog = null;
+            if (!closing) {
+                returnToLobby();
+            }
+        }
+    }
+
+    private JLabel resultLabel(String text, float size, Color color) {
+        JLabel label = new JLabel(text);
+        label.setAlignmentX(Component.CENTER_ALIGNMENT);
+        label.setFont(label.getFont().deriveFont(Font.BOLD, size));
+        label.setForeground(color);
+        return label;
     }
 
     private void showStatus(String message) {

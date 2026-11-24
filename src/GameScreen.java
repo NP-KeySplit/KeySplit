@@ -10,6 +10,8 @@ final class GameScreen extends JPanel {
     private static final Color MUTED = new Color(179, 202, 231);
 
     private final JLabel keys = new JLabel();
+    private final JLabel title = new JLabel();
+    private final JLabel deaths = new JLabel("데스 0");
     private final JLabel status = new JLabel();
     private final MapPanel mapPanel;
 
@@ -26,16 +28,21 @@ final class GameScreen extends JPanel {
         setBackground(NAVY);
         setFocusable(true);
 
-        JLabel title = new JLabel("KEYSPLIT  /  01");
+        setStage(1);
         title.setForeground(TEXT);
         title.setFont(title.getFont().deriveFont(Font.BOLD, 21f));
         keys.setForeground(TEXT);
         keys.setFont(keys.getFont().deriveFont(Font.BOLD, 15f));
 
-        JPanel header = new JPanel(new BorderLayout());
+        JPanel header = new JPanel(new GridLayout(1, 3));
         header.setOpaque(false);
-        header.add(title, BorderLayout.WEST);
-        header.add(keys, BorderLayout.EAST);
+        header.add(title);
+        deaths.setForeground(TEXT);
+        deaths.setFont(keys.getFont());
+        deaths.setHorizontalAlignment(SwingConstants.CENTER);
+        header.add(deaths);
+        keys.setHorizontalAlignment(SwingConstants.RIGHT);
+        header.add(keys);
         add(header, BorderLayout.NORTH);
         mapPanel = new MapPanel(mascot);
         add(mapPanel, BorderLayout.CENTER);
@@ -55,9 +62,19 @@ final class GameScreen extends JPanel {
     }
 
     void start(String assignedKeys) {
+        setStage(1);
+        setDeathCount(0);
         keys.setText("내 담당 키   " + assignedKeys.replace(",", "  "));
         setPosition(GameMap.START_COLUMN, GameMap.START_ROW);
         setStatus("담당 키를 눌러 캐릭터를 한 칸씩 이동하세요.");
+    }
+
+    void setStage(int stage) {
+        title.setText("KEYSPLIT  /  0" + stage);
+    }
+
+    void setDeathCount(int deathCount) {
+        deaths.setText("데스 " + deathCount);
     }
 
     void setPosition(double column, double row) {

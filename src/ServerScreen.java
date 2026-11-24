@@ -37,6 +37,8 @@ public class ServerScreen extends JFrame {
     private volatile char currentDirection = ' '; // 현재 이동 방향 ('W', 'A', 'S', 'D', 또는 정지 '\0')
 
     private CharacterPoint position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
+    private int deathCount;
+    private int stage = 1;
 
     public ServerScreen(String ip, int port) {
         this.ip = ip;
@@ -445,6 +447,8 @@ public class ServerScreen extends JFrame {
             }
 
             position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
+            deathCount = 0;
+            stage = 1;
             moving = false;
             currentDirection = ' ';
             gameStarted = true;
@@ -531,6 +535,24 @@ public class ServerScreen extends JFrame {
                 currentDirection = ' ';
                 append("[충돌] 벽에 닿아 시작 위치로 복귀했습니다.");
                 broadcast("COLLISION|" + crashX + "|" + crashY);
+                deathCount++;
+                broadcast("DEATH_COUNT|" + deathCount);
+            } else if (GameMap.isGoal(position)) {
+                moving = false;
+                currentDirection = ' ';
+                if (stage == GameMap.LAST_STAGE) {
+                    gameStarted = false;
+                    broadcastPosition();
+                    append("[게임 클리어] " + stage + "/" + GameMap.LAST_STAGE
+                            + " 완료 | 총 데스 " + deathCount + "회");
+                    broadcast("GAME_CLEAR|" + deathCount);
+                    return;
+                }
+                stage++;
+                position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
+                append("[스테이지 클리어] " + (stage - 1) + "/" + GameMap.LAST_STAGE
+                        + " 완료 → " + stage + "스테이지 시작 | 누적 데스 " + deathCount + "회");
+                broadcast("STAGE|" + stage);
             }
             broadcastPosition();
         }

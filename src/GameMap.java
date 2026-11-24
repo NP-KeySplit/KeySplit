@@ -3,6 +3,7 @@ import java.awt.Point;
 final class GameMap {
     static final int START_COLUMN = 2;
     static final int START_ROW = 2;
+    static final int LAST_STAGE = 5;
 
     private static final double MARGIN = 0.15; //  캐릭터 히트박스 작게 조정
     // #은 벽, .은 바닥, G는 도착점이다.
@@ -31,6 +32,12 @@ final class GameMap {
 
     static char tileAt(int column, int row) {
         return TILES[row].charAt(column);
+    }
+
+    static boolean isGoal(CharacterPoint position) {
+        int column = (int) (position.x + 0.5);
+        int row = (int) (position.y + 0.5);
+        return tileAt(column, row) == 'G';
     }
 
     static CharacterPoint move(CharacterPoint position, char key) {
