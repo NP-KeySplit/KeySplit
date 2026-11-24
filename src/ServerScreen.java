@@ -543,12 +543,15 @@ public class ServerScreen extends JFrame {
                 if (stage == GameMap.LAST_STAGE) {
                     gameStarted = false;
                     broadcastPosition();
-                    append("[게임 클리어] 총 데스 " + deathCount + "회");
+                    append("[게임 클리어] " + stage + "/" + GameMap.LAST_STAGE
+                            + " 완료 | 총 데스 " + deathCount + "회");
                     broadcast("GAME_CLEAR|" + deathCount);
                     return;
                 }
                 stage++;
                 position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
+                append("[스테이지 클리어] " + (stage - 1) + "/" + GameMap.LAST_STAGE
+                        + " 완료 → " + stage + "스테이지 시작 | 누적 데스 " + deathCount + "회");
                 broadcast("STAGE|" + stage);
             }
             broadcastPosition();
