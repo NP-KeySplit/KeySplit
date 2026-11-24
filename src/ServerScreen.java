@@ -38,6 +38,7 @@ public class ServerScreen extends JFrame {
 
     private CharacterPoint position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
     private int deathCount;
+    private int stage = 1;
 
     public ServerScreen(String ip, int port) {
         this.ip = ip;
@@ -447,6 +448,7 @@ public class ServerScreen extends JFrame {
 
             position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
             deathCount = 0;
+            stage = 1;
             moving = false;
             currentDirection = ' ';
             gameStarted = true;
@@ -535,6 +537,12 @@ public class ServerScreen extends JFrame {
                 broadcast("COLLISION|" + crashX + "|" + crashY);
                 deathCount++;
                 broadcast("DEATH_COUNT|" + deathCount);
+            } else if (stage < GameMap.LAST_STAGE && GameMap.isGoal(position)) {
+                moving = false;
+                currentDirection = ' ';
+                stage++;
+                position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
+                broadcast("STAGE|" + stage);
             }
             broadcastPosition();
         }

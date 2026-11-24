@@ -417,6 +417,16 @@ public class LobbyScreen extends JFrame {
                 showStatus(parts[1] + " : " + parts[2] + " " + parts[3]);
             }
 
+        } else if (gameStarted && line.startsWith("STAGE|")) {
+            try {
+                int stage = Integer.parseInt(line.substring("STAGE|".length()));
+                if (stage >= 1 && stage <= GameMap.LAST_STAGE) {
+                    gameScreen.setStage(stage);
+                }
+            } catch (NumberFormatException ignored) {
+                // 잘못된 스테이지 번호를 받으면 기존 표시를 유지한다.
+            }
+
         } else if (gameStarted && line.startsWith("POSITION|")) {
             String[] parts = line.split("\\|", -1);
             if (parts.length == 3) {
