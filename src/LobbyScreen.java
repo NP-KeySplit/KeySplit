@@ -30,6 +30,7 @@ public class LobbyScreen extends JFrame {
             boogiIcon.getImage().getScaledInstance(70, 63, Image.SCALE_SMOOTH));
     private final GameScreen gameScreen;
     private final JFrame gameWindow;
+    private JDialog resultDialog;
 
     private final JLabel[] nickLabels = new JLabel[4];
     private final JPanel[] tiles = new JPanel[4];
@@ -389,6 +390,9 @@ public class LobbyScreen extends JFrame {
             }
 
         } else if (line.equals("GAME_STATE|STARTED")) {
+            if (resultDialog != null) {
+                resultDialog.dispose();
+            }
             gameStarted = true;
             updateButtons();
             if (!gameWindow.isVisible()) {
@@ -400,12 +404,16 @@ public class LobbyScreen extends JFrame {
             }
 
         } else if (line.equals("GAME_STATE|WAITING")) {
-            gameStarted = false;
-            updateButtons();
-            if (gameWindow.isVisible()) {
-                setLocation(gameWindow.getLocation());
-                gameWindow.dispose();
-                setVisible(true);
+            returnToLobby();
+
+        } else if (gameStarted && line.startsWith("GAME_CLEAR|")) {
+            try {
+                int finalDeaths = Integer.parseInt(line.substring("GAME_CLEAR|".length()));
+                if (finalDeaths >= 0) {
+                    showGameResult(finalDeaths);
+                }
+            } catch (NumberFormatException ignored) {
+                // 잘못된 결과 메시지는 무시한다.
             }
 
         } else if (line.startsWith("STATUS|")) {
@@ -469,6 +477,33 @@ public class LobbyScreen extends JFrame {
             startButton.setEnabled(false);
         }
         // 수신할 때마다 포커스를 이동하면 채팅 타이핑이 끊기므로 이동하지 않는다.
+    }
+
+    private void returnToLobby() {
+        gameStarted = false;
+        pressed.clear();
+        updateButtons();
+        if (gameWindow.isVisible()) {
+            setLocation(gameWindow.getLocation());
+            gameWindow.dispose();
+            setVisible(true);
+        }
+    }
+
+    private void showGameResult(int finalDeaths) {
+        returnToLobby();
+        JLabel result = new JLabel("총 데스 " + finalDeaths + "회", SwingConstants.CENTER);
+        result.setFont(result.getFont().deriveFont(Font.BOLD, 26f));
+
+        JOptionPane pane = new JOptionPane(result, JOptionPane.PLAIN_MESSAGE,
+                JOptionPane.DEFAULT_OPTION, null, new Object[]{"로비로 돌아가기"});
+        JDialog dialog = pane.createDialog(this, "게임 클리어!");
+        resultDialog = dialog;
+        dialog.setVisible(true);
+        dialog.dispose();
+        if (resultDialog == dialog) {
+            resultDialog = null;
+        }
     }
 
     private void showStatus(String message) {

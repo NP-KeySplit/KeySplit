@@ -537,9 +537,16 @@ public class ServerScreen extends JFrame {
                 broadcast("COLLISION|" + crashX + "|" + crashY);
                 deathCount++;
                 broadcast("DEATH_COUNT|" + deathCount);
-            } else if (stage < GameMap.LAST_STAGE && GameMap.isGoal(position)) {
+            } else if (GameMap.isGoal(position)) {
                 moving = false;
                 currentDirection = ' ';
+                if (stage == GameMap.LAST_STAGE) {
+                    gameStarted = false;
+                    broadcastPosition();
+                    append("[게임 클리어] 총 데스 " + deathCount + "회");
+                    broadcast("GAME_CLEAR|" + deathCount);
+                    return;
+                }
                 stage++;
                 position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
                 broadcast("STAGE|" + stage);
