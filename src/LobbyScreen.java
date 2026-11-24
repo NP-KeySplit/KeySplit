@@ -1,4 +1,5 @@
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import java.awt.*;
 import java.awt.event.*;
@@ -391,12 +392,14 @@ public class LobbyScreen extends JFrame {
 
         } else if (line.equals("GAME_STATE|STARTED")) {
             if (resultDialog != null) {
-                resultDialog.dispose();
+                JDialog previousResult = resultDialog;
+                resultDialog = null;
+                previousResult.dispose();
             }
             gameStarted = true;
             updateButtons();
+            gameScreen.start(assignedKeys);
             if (!gameWindow.isVisible()) {
-                gameScreen.start(assignedKeys);
                 gameWindow.pack();
                 gameWindow.setLocation(getLocation());
                 setVisible(false);
@@ -404,7 +407,9 @@ public class LobbyScreen extends JFrame {
             }
 
         } else if (line.equals("GAME_STATE|WAITING")) {
-            returnToLobby();
+            if (resultDialog == null) {
+                returnToLobby();
+            }
 
         } else if (gameStarted && line.startsWith("GAME_CLEAR|")) {
             try {
@@ -491,19 +496,55 @@ public class LobbyScreen extends JFrame {
     }
 
     private void showGameResult(int finalDeaths) {
-        returnToLobby();
-        JLabel result = new JLabel("총 데스 " + finalDeaths + "회", SwingConstants.CENTER);
-        result.setFont(result.getFont().deriveFont(Font.BOLD, 26f));
+        gameStarted = false;
+        pressed.clear();
 
-        JOptionPane pane = new JOptionPane(result, JOptionPane.PLAIN_MESSAGE,
-                JOptionPane.DEFAULT_OPTION, null, new Object[]{"로비로 돌아가기"});
-        JDialog dialog = pane.createDialog(this, "게임 클리어!");
+        JDialog dialog = new JDialog(gameWindow, "게임 클리어!", true);
+        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        dialog.setResizable(false);
+
+        JPanel panel = new JPanel();
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+        panel.setBackground(new Color(16, 37, 71));
+        panel.setBorder(new EmptyBorder(24, 56, 26, 56));
+        panel.setPreferredSize(new Dimension(400, 350));
+
+        JLabel mascot = new JLabel(boogiIcon);
+        mascot.setAlignmentX(Component.CENTER_ALIGNMENT);
+        panel.add(mascot);
+        panel.add(resultLabel("게임 클리어!", 28f, new Color(233, 242, 255)));
+        panel.add(Box.createVerticalStrut(6));
+        panel.add(resultLabel(GameMap.LAST_STAGE + "개 스테이지 완료", 15f, new Color(179, 202, 231)));
+        panel.add(Box.createVerticalStrut(18));
+        panel.add(resultLabel("팀 누적 데스", 15f, new Color(179, 202, 231)));
+        panel.add(resultLabel(finalDeaths + "회", 36f, new Color(255, 209, 102)));
+        panel.add(Box.createVerticalStrut(18));
+
+        JButton back = new JButton("로비로 돌아가기");
+        back.setAlignmentX(Component.CENTER_ALIGNMENT);
+        back.addActionListener(e -> dialog.dispose());
+        panel.add(back);
+
+        dialog.setContentPane(panel);
+        dialog.getRootPane().setDefaultButton(back);
+        dialog.pack();
+        dialog.setLocationRelativeTo(gameWindow);
         resultDialog = dialog;
         dialog.setVisible(true);
-        dialog.dispose();
         if (resultDialog == dialog) {
             resultDialog = null;
+            if (!closing) {
+                returnToLobby();
+            }
         }
+    }
+
+    private JLabel resultLabel(String text, float size, Color color) {
+        JLabel label = new JLabel(text);
+        label.setAlignmentX(Component.CENTER_ALIGNMENT);
+        label.setFont(label.getFont().deriveFont(Font.BOLD, size));
+        label.setForeground(color);
+        return label;
     }
 
     private void showStatus(String message) {
