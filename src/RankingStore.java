@@ -1,9 +1,13 @@
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
+import java.io.FileInputStream;
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
@@ -41,7 +45,8 @@ final class RankingStore {
 
     private List<Entry> load() throws IOException {
         List<Entry> entries = new ArrayList<>();
-        try (BufferedReader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                new FileInputStream(file.toFile()), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 String[] fields = line.split("\\t", -1);
@@ -55,11 +60,10 @@ final class RankingStore {
                         entries.add(new Entry(millis, deaths, players));
                     }
                 } catch (NumberFormatException ignored) {
-                    // Skip a malformed record.
                 }
             }
-        } catch (NoSuchFileException ignored) {
-            // The first clear creates the ranking file.
+        } catch (FileNotFoundException e) {
+            if (!Files.notExists(file)) throw e;
         }
         return entries;
     }
@@ -67,7 +71,8 @@ final class RankingStore {
     private void write(List<Entry> entries) throws IOException {
         Path temporaryFile = Files.createTempFile(file.getParent(), "ranking-", ".tmp");
         try {
-            try (BufferedWriter writer = Files.newBufferedWriter(temporaryFile, StandardCharsets.UTF_8)) {
+            try (BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(
+                    new FileOutputStream(temporaryFile.toFile()), StandardCharsets.UTF_8))) {
                 for (Entry entry : entries) {
                     writer.write(entry.millis + "\t" + entry.deaths + "\t" + String.join("\t", entry.players));
                     writer.newLine();
