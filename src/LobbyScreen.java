@@ -412,10 +412,14 @@ public class LobbyScreen extends JFrame {
             }
 
         } else if (gameStarted && line.startsWith("GAME_CLEAR|")) {
+            String[] result = line.split("\\|", -1);
+            if (result.length != 3) return;
+
             try {
-                int finalDeaths = Integer.parseInt(line.substring("GAME_CLEAR|".length()));
-                if (finalDeaths >= 0) {
-                    showGameResult(finalDeaths);
+                int finalDeaths = Integer.parseInt(result[1]);
+                long clearMillis = Long.parseLong(result[2]);
+                if (finalDeaths >= 0 && clearMillis >= 0) {
+                    showGameResult(finalDeaths, clearMillis);
                 }
             } catch (NumberFormatException ignored) {
                 // 잘못된 결과 메시지는 무시한다.
@@ -485,6 +489,7 @@ public class LobbyScreen extends JFrame {
     }
 
     private void returnToLobby() {
+        gameScreen.stopTimer();
         gameStarted = false;
         pressed.clear();
         updateButtons();
@@ -495,7 +500,7 @@ public class LobbyScreen extends JFrame {
         }
     }
 
-    private void showGameResult(int finalDeaths) {
+    private void showGameResult(int finalDeaths, long clearMillis) {
         gameStarted = false;
         pressed.clear();
 
@@ -507,7 +512,7 @@ public class LobbyScreen extends JFrame {
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         panel.setBackground(new Color(16, 37, 71));
         panel.setBorder(new EmptyBorder(24, 56, 26, 56));
-        panel.setPreferredSize(new Dimension(400, 350));
+        panel.setPreferredSize(new Dimension(400, 390));
 
         JLabel mascot = new JLabel(boogiIcon);
         mascot.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -515,6 +520,9 @@ public class LobbyScreen extends JFrame {
         panel.add(resultLabel("게임 클리어!", 28f, new Color(233, 242, 255)));
         panel.add(Box.createVerticalStrut(6));
         panel.add(resultLabel(GameMap.LAST_STAGE + "개 스테이지 완료", 15f, new Color(179, 202, 231)));
+        panel.add(Box.createVerticalStrut(12));
+        panel.add(resultLabel("클리어 시간 " + GameScreen.formatElapsed(clearMillis),
+                19f, new Color(233, 242, 255)));
         panel.add(Box.createVerticalStrut(18));
         panel.add(resultLabel("팀 누적 데스", 15f, new Color(179, 202, 231)));
         panel.add(resultLabel(finalDeaths + "회", 36f, new Color(255, 209, 102)));
@@ -530,6 +538,7 @@ public class LobbyScreen extends JFrame {
         dialog.pack();
         dialog.setLocationRelativeTo(gameWindow);
         resultDialog = dialog;
+        gameScreen.stopTimer();
         dialog.setVisible(true);
         if (resultDialog == dialog) {
             resultDialog = null;
@@ -587,6 +596,7 @@ public class LobbyScreen extends JFrame {
         closing = true;
         connected = false;
         SwingUtilities.invokeLater(() -> {
+            gameScreen.stopTimer();
             chatInput.setEnabled(false);
             chatSendButton.setEnabled(false);
         });

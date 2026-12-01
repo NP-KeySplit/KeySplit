@@ -38,6 +38,7 @@ public class ServerScreen extends JFrame {
 
     private CharacterPoint position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
     private int deathCount;
+    private long gameStartNanos;
     private int stage = 1;
 
     public ServerScreen(String ip, int port) {
@@ -451,6 +452,7 @@ public class ServerScreen extends JFrame {
             stage = 1;
             moving = false;
             currentDirection = ' ';
+            gameStartNanos = System.nanoTime();
             gameStarted = true;
             append("[게임 시작] 참가자 "
                     + count + "명 / 시작 신호 전송");
@@ -541,11 +543,12 @@ public class ServerScreen extends JFrame {
                 moving = false;
                 currentDirection = ' ';
                 if (stage == GameMap.LAST_STAGE) {
+                    long clearMillis = (System.nanoTime() - gameStartNanos) / 1_000_000;
                     gameStarted = false;
                     broadcastPosition();
                     append("[게임 클리어] " + stage + "/" + GameMap.LAST_STAGE
                             + " 완료 | 총 데스 " + deathCount + "회");
-                    broadcast("GAME_CLEAR|" + deathCount);
+                    broadcast("GAME_CLEAR|" + deathCount + "|" + clearMillis);
                     return;
                 }
                 stage++;
