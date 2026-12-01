@@ -1,6 +1,7 @@
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
+import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 import java.awt.event.*;
 import java.io.*;
@@ -32,6 +33,7 @@ public class LobbyScreen extends JFrame {
     private final GameScreen gameScreen;
     private final JFrame gameWindow;
     private JDialog resultDialog;
+    private JDialog rankingDialog;
 
     private final JLabel[] nickLabels = new JLabel[4];
     private final JPanel[] tiles = new JPanel[4];
@@ -45,6 +47,7 @@ public class LobbyScreen extends JFrame {
     private final JButton backButton = new JButton("뒤로가기");
     private final JButton resetButton = new JButton("키 배정 리셋");
     private final JButton startButton = new JButton("게임 시작");
+    private final JButton rankingButton = new JButton("랭킹");
 
     // 강의 JavaChatClientView와 같은 채팅 출력 영역, 입력칸, 전송 버튼.
     private final JTextArea chatArea = new JTextArea();
@@ -147,6 +150,15 @@ public class LobbyScreen extends JFrame {
         });
         screen.add(startButton);
 
+        rankingButton.setEnabled(false);
+        rankingButton.addActionListener(new ActionListener() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                send("/ranking");
+            }
+        });
+        screen.add(rankingButton);
+
         KeyAdapter keyListener = new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {
@@ -222,6 +234,7 @@ public class LobbyScreen extends JFrame {
         status.setFont(new Font("Malgun Gothic", Font.BOLD, 13));
         status.setForeground(new Color(3, 42, 94));
         backButton.setBounds(18, 335, 158, 41);
+        rankingButton.setBounds(186, 335, 177, 41);
         resetButton.setBounds(373, 335, 157, 41);
         startButton.setBounds(540, 335, 157, 41);
 
@@ -391,6 +404,7 @@ public class LobbyScreen extends JFrame {
             }
 
         } else if (line.equals("GAME_STATE|STARTED")) {
+            if (rankingDialog != null) rankingDialog.dispose();
             if (resultDialog != null) {
                 JDialog previousResult = resultDialog;
                 resultDialog = null;
@@ -413,17 +427,21 @@ public class LobbyScreen extends JFrame {
 
         } else if (gameStarted && line.startsWith("GAME_CLEAR|")) {
             String[] result = line.split("\\|", -1);
-            if (result.length != 3) return;
+            if (result.length != 3 && result.length != 4) return;
 
             try {
                 int finalDeaths = Integer.parseInt(result[1]);
                 long clearMillis = Long.parseLong(result[2]);
+                int rank = result.length == 4 ? Integer.parseInt(result[3]) : 0;
                 if (finalDeaths >= 0 && clearMillis >= 0) {
-                    showGameResult(finalDeaths, clearMillis);
+                    showGameResult(finalDeaths, clearMillis, rank);
                 }
             } catch (NumberFormatException ignored) {
                 // 잘못된 결과 메시지는 무시한다.
             }
+
+        } else if (line.equals("RANKING") || line.startsWith("RANKING\n")) {
+            if (!gameStarted && resultDialog == null) showRanking(line);
 
         } else if (line.startsWith("STATUS|")) {
             showStatus(line.substring(7));
@@ -500,7 +518,48 @@ public class LobbyScreen extends JFrame {
         }
     }
 
-    private void showGameResult(int finalDeaths, long clearMillis) {
+    private void showRanking(String message) {
+        if (rankingDialog != null && rankingDialog.isShowing()) {
+            rankingDialog.toFront();
+            return;
+        }
+
+        DefaultTableModel model = new DefaultTableModel(
+                new String[]{"순위", "참가자", "클리어 시간", "데스 수"}, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        String[] lines = message.split("\n");
+        for (int i = 1; i < lines.length; i++) {
+            String[] fields = lines[i].split("\\t", 4);
+            if (fields.length != 4) continue;
+            try {
+                model.addRow(new Object[]{fields[0], fields[3],
+                        GameScreen.formatElapsed(Long.parseLong(fields[1])), fields[2]});
+            } catch (NumberFormatException ignored) {
+                // Skip a malformed row.
+            }
+        }
+
+        JTable table = new JTable(model);
+        table.getColumnModel().getColumn(1).setPreferredWidth(260);
+        JScrollPane scroll = new JScrollPane(table);
+        scroll.setPreferredSize(new Dimension(520, 200));
+        rankingDialog = new JDialog(this, "팀 랭킹", false);
+        rankingDialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
+        rankingDialog.add(scroll);
+        if (model.getRowCount() == 0) {
+            rankingDialog.add(new JLabel("아직 클리어 기록이 없습니다.", SwingConstants.CENTER),
+                    BorderLayout.SOUTH);
+        }
+        rankingDialog.pack();
+        rankingDialog.setLocationRelativeTo(this);
+        rankingDialog.setVisible(true);
+    }
+
+    private void showGameResult(int finalDeaths, long clearMillis, int rank) {
         gameStarted = false;
         pressed.clear();
 
@@ -512,7 +571,7 @@ public class LobbyScreen extends JFrame {
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         panel.setBackground(new Color(16, 37, 71));
         panel.setBorder(new EmptyBorder(24, 56, 26, 56));
-        panel.setPreferredSize(new Dimension(400, 390));
+        panel.setPreferredSize(new Dimension(400, 420));
 
         JLabel mascot = new JLabel(boogiIcon);
         mascot.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -526,6 +585,9 @@ public class LobbyScreen extends JFrame {
         panel.add(Box.createVerticalStrut(18));
         panel.add(resultLabel("팀 누적 데스", 15f, new Color(179, 202, 231)));
         panel.add(resultLabel(finalDeaths + "회", 36f, new Color(255, 209, 102)));
+        panel.add(Box.createVerticalStrut(8));
+        panel.add(resultLabel(rank > 0 ? "이번 기록 " + rank + "위" : "랭킹 기록 없음",
+                16f, new Color(233, 242, 255)));
         panel.add(Box.createVerticalStrut(18));
 
         JButton back = new JButton("로비로 돌아가기");
@@ -568,6 +630,7 @@ public class LobbyScreen extends JFrame {
         chatInput.setEnabled(connected && !closing && !gameStarted);
         chatSendButton.setEnabled(connected && !closing && !gameStarted);
         resetButton.setEnabled(connected && playerCount >= 2 && !gameStarted);
+        rankingButton.setEnabled(connected && !closing && !gameStarted);
         startButton.setEnabled(connected && playerCount >= 2
                 && !assignedKeys.isEmpty() && !gameStarted);
     }
@@ -597,6 +660,8 @@ public class LobbyScreen extends JFrame {
         connected = false;
         SwingUtilities.invokeLater(() -> {
             gameScreen.stopTimer();
+            rankingButton.setEnabled(false);
+            if (rankingDialog != null) rankingDialog.dispose();
             chatInput.setEnabled(false);
             chatSendButton.setEnabled(false);
         });
