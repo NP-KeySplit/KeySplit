@@ -30,4 +30,3 @@ bin/
 
 # KeySplit server ranking data
 /ranking.txt
-/ranking-*.tmp

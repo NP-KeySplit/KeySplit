@@ -5,7 +5,6 @@ import java.awt.*;
 import java.awt.event.*;
 import java.io.*;
 import java.net.*;
-import java.nio.file.Paths;
 import java.text.SimpleDateFormat;
 import java.util.*;
 
@@ -15,7 +14,7 @@ public class ServerScreen extends JFrame {
     private final int port;
 
     private final Vector<ClientHandler> users = new Vector<>();
-    private final RankingStore ranking = new RankingStore(Paths.get("ranking.txt"));
+    private final RankingStore ranking = new RankingStore(new File("ranking.txt"));
     private final ArrayList<String> gamePlayers = new ArrayList<>();
     private final JTextArea inputLog = new JTextArea();
     private final JLabel status =

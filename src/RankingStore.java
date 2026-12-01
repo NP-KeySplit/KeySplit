@@ -1,31 +1,27 @@
 import java.io.BufferedReader;
 import java.io.BufferedWriter;
-import java.io.FileInputStream;
+import java.io.File;
 import java.io.FileNotFoundException;
-import java.io.FileOutputStream;
+import java.io.FileReader;
+import java.io.FileWriter;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 final class RankingStore {
-    private final Path file;
+    private final File file;
 
-    RankingStore(Path file) {
-        this.file = file.toAbsolutePath();
+    RankingStore(File file) {
+        this.file = file;
     }
 
     int save(long millis, int deaths, List<String> players) throws IOException {
         List<Entry> entries = load();
         Entry result = new Entry(millis, deaths, players);
+        append(result);
         entries.add(result);
-        write(entries);
         entries.sort(Entry::compareTo);
         return entries.indexOf(result) + 1;
     }
@@ -45,8 +41,7 @@ final class RankingStore {
 
     private List<Entry> load() throws IOException {
         List<Entry> entries = new ArrayList<>();
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                new FileInputStream(file.toFile()), StandardCharsets.UTF_8))) {
+        try (BufferedReader reader = new BufferedReader(new FileReader(file, StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 String[] fields = line.split("\\t", -1);
@@ -63,24 +58,15 @@ final class RankingStore {
                 }
             }
         } catch (FileNotFoundException e) {
-            if (!Files.notExists(file)) throw e;
+            if (file.exists()) throw e;
         }
         return entries;
     }
 
-    private void write(List<Entry> entries) throws IOException {
-        Path temporaryFile = Files.createTempFile(file.getParent(), "ranking-", ".tmp");
-        try {
-            try (BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(
-                    new FileOutputStream(temporaryFile.toFile()), StandardCharsets.UTF_8))) {
-                for (Entry entry : entries) {
-                    writer.write(entry.millis + "\t" + entry.deaths + "\t" + String.join("\t", entry.players));
-                    writer.newLine();
-                }
-            }
-            Files.move(temporaryFile, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        } finally {
-            Files.deleteIfExists(temporaryFile);
+    private void append(Entry entry) throws IOException {
+        try (BufferedWriter writer = new BufferedWriter(new FileWriter(file, StandardCharsets.UTF_8, true))) {
+            writer.write(entry.millis + "\t" + entry.deaths + "\t" + String.join("\t", entry.players));
+            writer.newLine();
         }
     }
 
