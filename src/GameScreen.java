@@ -3,6 +3,7 @@ import javax.swing.border.EmptyBorder;
 import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.util.Locale;
 
 final class GameScreen extends JPanel {
     private static final Color NAVY = new Color(16, 37, 71);
@@ -12,8 +13,17 @@ final class GameScreen extends JPanel {
     private final JLabel keys = new JLabel();
     private final JLabel title = new JLabel();
     private final JLabel deaths = new JLabel("데스 0");
+    private final JLabel elapsed = new JLabel("시간 " + formatElapsed(0));
     private final JLabel status = new JLabel();
     private final MapPanel mapPanel;
+    private final Timer elapsedTimer = new Timer(100, new ActionListener() {
+        @Override
+        public void actionPerformed(ActionEvent e) {
+            long elapsedMillis = (System.nanoTime() - displayStartNanos) / 1_000_000;
+            elapsed.setText("시간 " + formatElapsed(elapsedMillis));
+        }
+    });
+    private long displayStartNanos;
 
     private Image crashImage;
     private double crashX = -1;
@@ -40,7 +50,14 @@ final class GameScreen extends JPanel {
         deaths.setForeground(TEXT);
         deaths.setFont(keys.getFont());
         deaths.setHorizontalAlignment(SwingConstants.CENTER);
-        header.add(deaths);
+        elapsed.setForeground(TEXT);
+        elapsed.setFont(keys.getFont());
+        elapsed.setHorizontalAlignment(SwingConstants.CENTER);
+        JPanel stats = new JPanel(new GridLayout(1, 2));
+        stats.setOpaque(false);
+        stats.add(elapsed);
+        stats.add(deaths);
+        header.add(stats);
         keys.setHorizontalAlignment(SwingConstants.RIGHT);
         header.add(keys);
         add(header, BorderLayout.NORTH);
@@ -64,6 +81,9 @@ final class GameScreen extends JPanel {
     void start(String assignedKeys) {
         setStage(1);
         setDeathCount(0);
+        elapsed.setText("시간 " + formatElapsed(0));
+        displayStartNanos = System.nanoTime();
+        elapsedTimer.restart();
         keys.setText("내 담당 키   " + assignedKeys.replace(",", "  "));
         setPosition(GameMap.START_COLUMN, GameMap.START_ROW);
         setStatus("담당 키를 눌러 캐릭터를 한 칸씩 이동하세요.");
@@ -71,6 +91,10 @@ final class GameScreen extends JPanel {
 
     void setStage(int stage) {
         title.setText("KEYSPLIT  /  0" + stage);
+    }
+
+    void stopTimer() {
+        elapsedTimer.stop();
     }
 
     void setDeathCount(int deathCount) {
@@ -106,6 +130,12 @@ final class GameScreen extends JPanel {
         crashTimer.setRepeats(false);
         crashTimer.start();
         mapPanel.repaint();
+    }
+
+    static String formatElapsed(long millis) {
+        long totalSeconds = millis / 1_000;
+        return String.format(Locale.ROOT, "%02d:%02d:%02d",
+                totalSeconds / 3_600, totalSeconds / 60 % 60, totalSeconds % 60);
     }
 
     private  final class MapPanel extends JPanel {
