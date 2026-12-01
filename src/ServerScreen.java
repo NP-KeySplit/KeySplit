@@ -14,6 +14,8 @@ public class ServerScreen extends JFrame {
     private final int port;
 
     private final Vector<ClientHandler> users = new Vector<>();
+    private final RankingStore ranking = new RankingStore(new File("ranking.txt"));
+    private final ArrayList<String> gamePlayers = new ArrayList<>();
     private final JTextArea inputLog = new JTextArea();
     private final JLabel status =
             new JLabel("서버 시작 중...");
@@ -428,25 +430,27 @@ public class ServerScreen extends JFrame {
 
             if (gameStarted) return;
 
-            int count = 0;
+            ArrayList<String> players = new ArrayList<>();
             boolean allReady = true;
 
             for (ClientHandler user : users) {
                 if (!user.loggedIn) continue;
 
-                count++;
+                players.add(user.nickname);
 
                 if (user.assignedKeys.isEmpty()) {
                     allReady = false;
                 }
             }
 
-            if (count < 2 || !allReady) {
+            if (players.size() < 2 || !allReady) {
                 broadcast(
                         "STATUS|먼저 2명 이상 접속하고 키를 배정해 주세요.");
                 return;
             }
 
+            gamePlayers.clear();
+            gamePlayers.addAll(players);
             position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
             deathCount = 0;
             stage = 1;
@@ -455,7 +459,7 @@ public class ServerScreen extends JFrame {
             gameStartNanos = System.nanoTime();
             gameStarted = true;
             append("[게임 시작] 참가자 "
-                    + count + "명 / 시작 신호 전송");
+                    + gamePlayers.size() + "명 / 시작 신호 전송");
 
             broadcast("GAME_STATE|STARTED");
             broadcastPosition();
@@ -548,7 +552,13 @@ public class ServerScreen extends JFrame {
                     broadcastPosition();
                     append("[게임 클리어] " + stage + "/" + GameMap.LAST_STAGE
                             + " 완료 | 총 데스 " + deathCount + "회");
-                    broadcast("GAME_CLEAR|" + deathCount + "|" + clearMillis);
+                    int rank = 0;
+                    try {
+                        rank = ranking.save(clearMillis, deathCount, gamePlayers);
+                    } catch (IOException e) {
+                        append("[랭킹 저장 실패] " + e.getMessage());
+                    }
+                    broadcast("GAME_CLEAR|" + deathCount + "|" + clearMillis + "|" + rank);
                     return;
                 }
                 stage++;
@@ -727,6 +737,16 @@ public class ServerScreen extends JFrame {
 
                     } else if (msg.equals("/start_game")) {
                         startGame();
+
+                    } else if (msg.equals("/ranking")) {
+                        synchronized (users) {
+                            try {
+                                send("RANKING" + ranking.topTen());
+                            } catch (IOException e) {
+                                append("[랭킹 조회 실패] " + e.getMessage());
+                                send("STATUS|랭킹을 불러오지 못했습니다.");
+                            }
+                        }
 
                     } else if (msg.startsWith("KEY ")) {
 
