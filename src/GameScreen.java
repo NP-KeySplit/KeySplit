@@ -4,6 +4,8 @@ import java.awt.*;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.util.Locale;
+import java.util.List;
+
 
 final class GameScreen extends JPanel {
     private static final Color NAVY = new Color(16, 37, 71);
@@ -24,6 +26,7 @@ final class GameScreen extends JPanel {
         }
     });
     private long displayStartNanos;
+    private final Image gameBackground;
 
     private Image crashImage;
     private double crashX = -1;
@@ -31,11 +34,26 @@ final class GameScreen extends JPanel {
     private boolean showCrash = false;
     private javax.swing.Timer crashTimer;
 
+    private Image obstacleImage;
+
+
+
+
     GameScreen(Image mascot, ActionListener leaveListener) {
         setLayout(new BorderLayout(0, 10));
-        setPreferredSize(new Dimension(1000, 600));
+        Dimension gameSize = new Dimension(1440, 810);
+        if (!GraphicsEnvironment.isHeadless()) {
+            Rectangle screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+            double scale = Math.min(1.0, Math.min(
+                    (screen.width - 24) / (double) gameSize.width,
+                    (screen.height - 48) / (double) gameSize.height));
+            gameSize.setSize(gameSize.width * scale, gameSize.height * scale);
+        }
+        setPreferredSize(gameSize);
         setBorder(new EmptyBorder(14, 20, 14, 20));
         setBackground(NAVY);
+        var background = GameScreen.class.getResource("/images/game/background.png");
+        gameBackground = background == null ? null : new ImageIcon(background).getImage();
         setFocusable(true);
 
         setStage(1);
@@ -78,6 +96,14 @@ final class GameScreen extends JPanel {
         crashImage = new ImageIcon(GameScreen.class.getResource("/images/crash/crash.png")).getImage();
     }
 
+    @Override
+    protected void paintComponent(Graphics g) {
+        super.paintComponent(g);
+        if (gameBackground != null) {
+            g.drawImage(gameBackground, 0, 0, getWidth(), getHeight(), this);
+        }
+    }
+
     void start(String assignedKeys) {
         setStage(1);
         setDeathCount(0);
@@ -85,12 +111,20 @@ final class GameScreen extends JPanel {
         displayStartNanos = System.nanoTime();
         elapsedTimer.restart();
         keys.setText("내 담당 키   " + assignedKeys.replace(",", "  "));
+        mapPanel.setDirection('D');
         setPosition(GameMap.START_COLUMN, GameMap.START_ROW);
         setStatus("담당 키를 눌러 캐릭터를 한 칸씩 이동하세요.");
     }
 
     void setStage(int stage) {
         title.setText("KEYSPLIT  /  0" + stage);
+        if (mapPanel != null) {
+            mapPanel.setStage(stage);
+        }
+    }
+
+    void setObstacle(int index, double dx, double dy) {
+        mapPanel.setObstacle(index, dx, dy);
     }
 
     void stopTimer() {
@@ -144,13 +178,65 @@ final class GameScreen extends JPanel {
         private static final Color WALL = new Color(55, 88, 131);
         private static final Color GOAL = new Color(47, 132, 106);
 
-        private final Image mascot;
+        private int currentStage = 1;
+        private Image mapImage = loadMapImage(1);
+        private List<Obstacle> obstacles = GameMap.createObstacles(1);
+
+        private final Image mascotUp;
+        private final Image mascotDown;
+        private final Image mascotLeft;
+        private final Image mascotRight;
+        private Image currentMascot;
+
+        private Image loadMapImage(int stage) {
+            var resource = GameScreen.class.getResource("/images/map/stage" + stage + ".png");
+            if (resource == null) {
+                return null;
+            }
+
+            ImageIcon icon = new ImageIcon(resource);
+            return icon.getIconWidth() > 0 ? icon.getImage() : null;
+        }
+        void setStage(int stage) {
+            this.currentStage = stage;
+            this.mapImage = loadMapImage(stage);
+            this.obstacles = GameMap.createObstacles(stage);
+            repaint();
+        }
+
+        void setObstacle(int index, double dx, double dy) {
+            if (index >= 0 && index < obstacles.size()) {
+                Obstacle obs = obstacles.get(index);
+                obs.dx = dx;
+                obs.dy = dy;
+                repaint();
+            }
+        }
         private double column = GameMap.START_COLUMN;
         private double row = GameMap.START_ROW;
 
         MapPanel(Image mascot) {
-            this.mascot = mascot;
+            this.mascotUp = new ImageIcon(GameScreen.class.getResource("/images/mascot/fox_up.png")).getImage();
+            this.mascotDown = new ImageIcon(GameScreen.class.getResource("/images/mascot/fox_down.png")).getImage();
+            this.mascotLeft = new ImageIcon(GameScreen.class.getResource("/images/mascot/fox_left.png")).getImage();
+            this.mascotRight = new ImageIcon(GameScreen.class.getResource("/images/mascot/fox_right.png")).getImage();
+            this.currentMascot = mascotDown;
             setOpaque(false);
+            try {
+                // 파이어볼 이미지 경로를 정확히 지정하세요.
+                obstacleImage = new ImageIcon(GameScreen.class.getResource("/images/game/obstacle.png")).getImage();
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+
+        void setDirection(char dir) {
+            switch (dir) {
+                case 'W': currentMascot = mascotUp; break;
+                case 'A': currentMascot = mascotLeft; break;
+                case 'S': currentMascot = mascotDown; break;
+                case 'D': currentMascot = mascotRight; break;
+            }
         }
 
         @Override
@@ -160,14 +246,50 @@ final class GameScreen extends JPanel {
             int left = (getWidth() - GameMap.COLUMNS * tile) / 2;
             int top = (getHeight() - GameMap.ROWS * tile) / 2;
 
-            for (int r = 0; r < GameMap.ROWS; r++) {
-                for (int c = 0; c < GameMap.COLUMNS; c++) {
-                    drawTile(g, GameMap.tileAt(c, r), left + c * tile, top + r * tile, tile);
+            if (tile <= 0) {
+                return;
+            }
+
+            if (mapImage != null) {
+                g.drawImage(mapImage, left, top,
+                        GameMap.COLUMNS * tile, GameMap.ROWS * tile, this);
+            } else {
+                for (int r = 0; r < GameMap.ROWS; r++) {
+                    for (int c = 0; c < GameMap.COLUMNS; c++) {
+                        drawTile(g, GameMap.tileAt(currentStage, c, r), left + c * tile, top + r * tile, tile);
+                    }
                 }
             }
+
+            int ballSize = (int) Math.round(tile * 0.5);
+            int offset = (tile - ballSize) / 2;
+
+            for (Obstacle obs : obstacles) {
+                for (int i = 0; i < obs.getPointCount(); i++) {
+                    int bx = left + (int) Math.round(obs.getPointX(i) * tile) + offset;
+                    int by = top + (int) Math.round(obs.getPointY(i) * tile) + offset;
+                    // fillOval 대신 이미지 그리기 사용
+                    g.drawImage(obstacleImage, bx, by, ballSize, ballSize, this);
+                }
+            }
+
             if (!showCrash) {
-                g.drawImage(mascot, (int) (left + column * tile + 3), (int) (top + row * tile + 4),
-                        tile - 6, tile - 8, this);
+                int imageWidth = currentMascot.getWidth(this);
+                int imageHeight = currentMascot.getHeight(this);
+
+                if (imageWidth > 0 && imageHeight > 0) {
+                    double hitboxSize = tile * (1.0 - 2.0 * GameMap.MARGIN);
+                    double scale = Math.min(hitboxSize / imageWidth,
+                            hitboxSize * 2.0 / imageHeight);
+                    int width = (int) (imageWidth * scale);
+                    int height = (int) (imageHeight * scale);
+
+                    int x = left + (int) Math.round((column + 0.5) * tile - width / 2.0);
+                    int y = top + (int) Math.round(
+                            (row + 1.0 - GameMap.MARGIN - 0.5) * tile) - height;
+
+                    g.drawImage(currentMascot, x, y, width, height, this);
+                }
             }
 
             if (showCrash && crashImage != null) {
@@ -202,5 +324,12 @@ final class GameScreen extends JPanel {
             }
         }
     }
+
+
+    void setDirection(char dir) {
+        mapPanel.setDirection(dir);
+        mapPanel.repaint();
+    }
+
 
 }

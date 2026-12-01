@@ -42,6 +42,9 @@ public class ServerScreen extends JFrame {
     private int deathCount;
     private long gameStartNanos;
     private int stage = 1;
+    private java.util.List<Obstacle> obstacles = new ArrayList<>();
+
+
 
     public ServerScreen(String ip, int port) {
         this.ip = ip;
@@ -454,6 +457,7 @@ public class ServerScreen extends JFrame {
             position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
             deathCount = 0;
             stage = 1;
+            obstacles = GameMap.createObstacles(stage);
             moving = false;
             currentDirection = ' ';
             gameStartNanos = System.nanoTime();
@@ -462,6 +466,7 @@ public class ServerScreen extends JFrame {
                     + gamePlayers.size() + "명 / 시작 신호 전송");
 
             broadcast("GAME_STATE|STARTED");
+            broadcast("STAGE|" + stage);
             broadcastPosition();
         }
     }
@@ -505,16 +510,27 @@ public class ServerScreen extends JFrame {
         movementThread = new Thread(() -> {
             while (running) {
                 try {
-                    Thread.sleep(80); // 150ms마다 체크 및 이동
+                    Thread.sleep(4); // 150ms마다 체크 및 이동
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     break;
                 }
 
-                // 온/오프 변수가 꺼져있으면 이동하지 않음
-                if (!moving) continue;
-
                 synchronized (users) {
+                    if (!gameStarted) {
+                        continue;
+                    }
+                    for (int i = 0; i < obstacles.size(); i++) {
+                        Obstacle obs = obstacles.get(i);
+                        obs.update();
+                        broadcast("OBSTACLE|" + i + "|" + obs.dx + "|" + obs.dy);
+
+                        if (obs.isHit(position)) {
+                            handleDeath(position.x, position.y, "장애물에 닿아 시작 위치로 복귀했습니다.");
+                            break;
+                        }
+                    }
+
                     char dir = currentDirection;
                     if (gameStarted && moving && dir != ' ') {
                         moveCharacter(dir);
@@ -527,23 +543,29 @@ public class ServerScreen extends JFrame {
         movementThread.start();
     }
 
+    private void handleDeath(double crashX, double crashY, String logMsg) {
+        position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
+        moving = false;
+        currentDirection = ' ';
+        append("[충돌] " + logMsg);
+        broadcast("COLLISION|" + crashX + "|" + crashY);
+        deathCount++;
+        broadcast("DEATH_COUNT|" + deathCount);
+        broadcastPosition();
+    }
+
     private void moveCharacter(char direction) {
-        CharacterPoint next = GameMap.move(position, direction);
+        CharacterPoint next = GameMap.move(stage, position, direction);
         if (!next.equals(position)) {
-            double crashX = position.x; // 충돌 위치
+            double crashX = position.x;
             double crashY = position.y;
 
             position = next;
-            // 벽에 닿아 시작 위치로 복귀하면 이동 정지시킴
             if (Double.compare(position.x, GameMap.START_COLUMN) == 0
                     && Double.compare(position.y, GameMap.START_ROW) == 0) {
-                moving = false;
-                currentDirection = ' ';
-                append("[충돌] 벽에 닿아 시작 위치로 복귀했습니다.");
-                broadcast("COLLISION|" + crashX + "|" + crashY);
-                deathCount++;
-                broadcast("DEATH_COUNT|" + deathCount);
-            } else if (GameMap.isGoal(position)) {
+                handleDeath(crashX, crashY, "벽에 닿아 시작 위치로 복귀했습니다.");
+                return;
+            } else if (GameMap.isGoal(stage, position)) {
                 moving = false;
                 currentDirection = ' ';
                 if (stage == GameMap.LAST_STAGE) {
@@ -562,6 +584,7 @@ public class ServerScreen extends JFrame {
                     return;
                 }
                 stage++;
+                obstacles = GameMap.createObstacles(stage);
                 position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
                 append("[스테이지 클리어] " + (stage - 1) + "/" + GameMap.LAST_STAGE
                         + " 완료 → " + stage + "스테이지 시작 | 누적 데스 " + deathCount + "회");
@@ -569,8 +592,9 @@ public class ServerScreen extends JFrame {
             }
             broadcastPosition();
         }
-
     }
+
+
 
     // 서버 종료
     private void stopServer() {
