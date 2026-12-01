@@ -242,8 +242,9 @@ public class LobbyScreen extends JFrame {
         backButton.setIcon(new ImageIcon(getClass().getResource("/images/lobby/back.png")));
         resetButton.setIcon(new ImageIcon(getClass().getResource("/images/lobby/reset.png")));
         startButton.setIcon(new ImageIcon(getClass().getResource("/images/lobby/start.png")));
+        rankingButton.setIcon(new ImageIcon(getClass().getResource("/images/lobby/rank.png")));
 
-        for (JButton b : new JButton[]{backButton, resetButton, startButton}) {
+        for (JButton b : new JButton[]{backButton, resetButton, startButton, rankingButton}) {
             b.setText("");
             b.setBorderPainted(false);
             b.setContentAreaFilled(false);
@@ -415,7 +416,7 @@ public class LobbyScreen extends JFrame {
             gameScreen.start(assignedKeys);
             if (!gameWindow.isVisible()) {
                 gameWindow.pack();
-                gameWindow.setLocation(getLocation());
+                gameWindow.setLocationRelativeTo(null);
                 setVisible(false);
                 gameWindow.setVisible(true);
             }
@@ -448,6 +449,10 @@ public class LobbyScreen extends JFrame {
 
         } else if (line.startsWith("INPUT|")) {
             String[] parts = line.split("\\|", -1);
+
+            if (gameStarted && parts[3].equals("DOWN")) {
+                gameScreen.setDirection(parts[2].charAt(0));
+            }
             if (parts.length >= 4) {
                 showStatus(parts[1] + " : " + parts[2] + " " + parts[3]);
             }
@@ -498,7 +503,18 @@ public class LobbyScreen extends JFrame {
                 }
             }
             return;
-        } else if (line.startsWith("ERROR|")) {
+        } else if (gameStarted && line.startsWith("OBSTACLE|")) {
+        String[] parts = line.split("\\|", -1);
+        if (parts.length >= 4) {
+            try {
+                int index = Integer.parseInt(parts[1]);
+                double dx = Double.parseDouble(parts[2]);
+                double dy = Double.parseDouble(parts[3]);
+                gameScreen.setObstacle(index, dx, dy);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+    } else if (line.startsWith("ERROR|")) {
             status.setText(line.substring(6));
             resetButton.setEnabled(false);
             startButton.setEnabled(false);

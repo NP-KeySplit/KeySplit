@@ -6,7 +6,7 @@ import java.net.*;
 
 public class StartScreen extends JFrame {
 
-    // src/images/start/background.png
+
     private final Image background = new ImageIcon(
             StartScreen.class.getResource("/images/start/background.png")).getImage();
 
@@ -88,7 +88,7 @@ public class StartScreen extends JFrame {
         settings.setIcon(new ImageIcon(getClass().getResource("/images/start/settings.png")));
 
         for (JButton b : new JButton[]{host, join, exit, settings}) {
-            b.setText(""); // 버튼 이미지 안에 이미 글자가 있음
+            b.setText("");
             b.setBorderPainted(false);
             b.setContentAreaFilled(false);
             b.setFocusPainted(false);
