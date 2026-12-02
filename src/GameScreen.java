@@ -15,6 +15,7 @@ final class GameScreen extends JPanel {
     private final JLabel keys = new JLabel();
     private final JLabel title = new JLabel();
     private final JLabel deaths = new JLabel("데스 0");
+    private final JLabel keyCount = new JLabel();
     private final JLabel elapsed = new JLabel("시간 " + formatElapsed(0));
     private final JLabel status = new JLabel();
     private final MapPanel mapPanel;
@@ -71,15 +72,20 @@ final class GameScreen extends JPanel {
         elapsed.setForeground(TEXT);
         elapsed.setFont(keys.getFont());
         elapsed.setHorizontalAlignment(SwingConstants.CENTER);
-        JPanel stats = new JPanel(new GridLayout(1, 2));
+        keyCount.setForeground(TEXT);
+        keyCount.setFont(keys.getFont());
+        keyCount.setHorizontalAlignment(SwingConstants.CENTER);
+        JPanel stats = new JPanel(new GridLayout(1, 3));
         stats.setOpaque(false);
         stats.add(elapsed);
         stats.add(deaths);
+        stats.add(keyCount);
         header.add(stats);
         keys.setHorizontalAlignment(SwingConstants.RIGHT);
         header.add(keys);
         add(header, BorderLayout.NORTH);
         mapPanel = new MapPanel(mascot);
+        updateKeyCount();
         add(mapPanel, BorderLayout.CENTER);
 
         JButton leave = new JButton("나가기");
@@ -120,7 +126,20 @@ final class GameScreen extends JPanel {
         title.setText("KEYSPLIT  /  0" + stage);
         if (mapPanel != null) {
             mapPanel.setStage(stage);
+            updateKeyCount();
         }
+    }
+
+    void collectKey(int column, int row) {
+        if (mapPanel.remainingKeys.remove(new Point(column, row))) {
+            updateKeyCount();
+            mapPanel.repaint();
+        }
+    }
+
+    private void updateKeyCount() {
+        int total = mapPanel.currentStage;
+        keyCount.setText("열쇠 " + (total - mapPanel.remainingKeys.size()) + "/" + total);
     }
 
     void setObstacle(int index, double dx, double dy) {
@@ -181,6 +200,9 @@ final class GameScreen extends JPanel {
         private int currentStage = 1;
         private Image mapImage = loadMapImage(1);
         private List<Obstacle> obstacles = GameMap.createObstacles(1);
+        private List<Point> remainingKeys = GameMap.createKeys(1);
+        private final Image keyImage = new ImageIcon(
+                GameScreen.class.getResource("/images/game/key.png")).getImage();
 
         private final Image mascotUp;
         private final Image mascotDown;
@@ -201,6 +223,7 @@ final class GameScreen extends JPanel {
             this.currentStage = stage;
             this.mapImage = loadMapImage(stage);
             this.obstacles = GameMap.createObstacles(stage);
+            this.remainingKeys = GameMap.createKeys(stage);
             repaint();
         }
 
@@ -259,6 +282,13 @@ final class GameScreen extends JPanel {
                         drawTile(g, GameMap.tileAt(currentStage, c, r), left + c * tile, top + r * tile, tile);
                     }
                 }
+            }
+
+            int keySize = Math.max(1, (int) Math.round(tile * 0.9));
+            int keyOffset = (tile - keySize) / 2;
+            for (Point key : remainingKeys) {
+                g.drawImage(keyImage, left + key.x * tile + keyOffset,
+                        top + key.y * tile + keyOffset, keySize, keySize, this);
             }
 
             int ballSize = (int) Math.round(tile * 0.5);

@@ -467,6 +467,16 @@ public class LobbyScreen extends JFrame {
                 // 잘못된 스테이지 번호를 받으면 기존 표시를 유지한다.
             }
 
+        } else if (gameStarted && line.startsWith("KEY_COLLECTED|")) {
+            String[] parts = line.split("\\|", -1);
+            if (parts.length == 3) {
+                try {
+                    gameScreen.collectKey(Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
+                } catch (NumberFormatException ignored) {
+                    // 잘못된 열쇠 좌표는 무시한다.
+                }
+            }
+
         } else if (gameStarted && line.startsWith("POSITION|")) {
             String[] parts = line.split("\\|", -1);
             if (parts.length == 3) {
