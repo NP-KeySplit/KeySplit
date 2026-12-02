@@ -165,6 +165,8 @@ final class GameScreen extends JPanel {
     }
 
     public void showCrash(double x, double y) {
+        mapPanel.remainingKeys = GameMap.createKeys(mapPanel.currentStage);
+        updateKeyCount();
         this.crashX = x;
         this.crashY = y;
         this.showCrash = true;

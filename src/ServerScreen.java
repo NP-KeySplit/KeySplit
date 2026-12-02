@@ -547,6 +547,7 @@ public class ServerScreen extends JFrame {
 
     private void handleDeath(double crashX, double crashY, String logMsg) {
         position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
+        remainingKeys = GameMap.createKeys(stage);
         moving = false;
         currentDirection = ' ';
         append("[충돌] " + logMsg);
