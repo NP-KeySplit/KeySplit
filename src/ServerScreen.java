@@ -42,6 +42,7 @@ public class ServerScreen extends JFrame {
     private int deathCount;
     private long gameStartNanos;
     private int stage = 1;
+    private java.util.List<Point> remainingKeys = new ArrayList<>();
     private java.util.List<Obstacle> obstacles = new ArrayList<>();
 
 
@@ -457,6 +458,7 @@ public class ServerScreen extends JFrame {
             position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
             deathCount = 0;
             stage = 1;
+            remainingKeys = GameMap.createKeys(stage);
             obstacles = GameMap.createObstacles(stage);
             moving = false;
             currentDirection = ' ';
@@ -545,6 +547,7 @@ public class ServerScreen extends JFrame {
 
     private void handleDeath(double crashX, double crashY, String logMsg) {
         position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
+        remainingKeys = GameMap.createKeys(stage);
         moving = false;
         currentDirection = ' ';
         append("[충돌] " + logMsg);
@@ -555,6 +558,7 @@ public class ServerScreen extends JFrame {
     }
 
     private void moveCharacter(char direction) {
+        CharacterPoint previous = position;
         CharacterPoint next = GameMap.move(stage, position, direction);
         if (!next.equals(position)) {
             double crashX = position.x;
@@ -565,7 +569,22 @@ public class ServerScreen extends JFrame {
                     && Double.compare(position.y, GameMap.START_ROW) == 0) {
                 handleDeath(crashX, crashY, "벽에 닿아 시작 위치로 복귀했습니다.");
                 return;
-            } else if (GameMap.isGoal(stage, position)) {
+            }
+
+            Point tile = new Point((int) (position.x + 0.5), (int) (position.y + 0.5));
+            if (remainingKeys.remove(tile)) {
+                append("[열쇠 획득] " + stage + "단계 | 남은 열쇠 " + remainingKeys.size() + "개");
+                broadcast("KEY_COLLECTED|" + tile.x + "|" + tile.y);
+            }
+
+            if (GameMap.isGoal(stage, position)) {
+                if (!remainingKeys.isEmpty()) {
+                    if (!GameMap.isGoal(stage, previous)) {
+                        broadcast("STATUS|열쇠를 모두 모아야 통과할 수 있습니다. 남은 열쇠 " + remainingKeys.size() + "개");
+                    }
+                    broadcastPosition();
+                    return;
+                }
                 moving = false;
                 currentDirection = ' ';
                 if (stage == GameMap.LAST_STAGE) {
@@ -584,6 +603,7 @@ public class ServerScreen extends JFrame {
                     return;
                 }
                 stage++;
+                remainingKeys = GameMap.createKeys(stage);
                 obstacles = GameMap.createObstacles(stage);
                 position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
                 append("[스테이지 클리어] " + (stage - 1) + "/" + GameMap.LAST_STAGE
