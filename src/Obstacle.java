@@ -1,5 +1,5 @@
 abstract class Obstacle {
-    protected static final double HIT_THRESHOLD = 0.55;
+    protected static final double HIT_THRESHOLD = 0.4;
 
     double dx = 0;
     double dy = 0;
