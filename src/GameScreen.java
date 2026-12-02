@@ -16,6 +16,8 @@ final class GameScreen extends JPanel {
     private final JLabel title = new JLabel();
     private final JLabel deaths = new JLabel("데스 0");
     private final JLabel keyCount = new JLabel();
+    private final Image keyImage = new ImageIcon(
+            GameScreen.class.getResource("/images/game/key.png")).getImage();
     private final JLabel elapsed = new JLabel("시간 " + formatElapsed(0));
     private final JLabel status = new JLabel();
     private final MapPanel mapPanel;
@@ -75,6 +77,9 @@ final class GameScreen extends JPanel {
         keyCount.setForeground(TEXT);
         keyCount.setFont(keys.getFont());
         keyCount.setHorizontalAlignment(SwingConstants.CENTER);
+        keyCount.setIcon(new ImageIcon(keyImage.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
+        keyCount.setIconTextGap(5);
+        keyCount.setToolTipText("획득한 열쇠 / 필요한 열쇠");
         JPanel stats = new JPanel(new GridLayout(1, 3));
         stats.setOpaque(false);
         stats.add(elapsed);
@@ -139,7 +144,9 @@ final class GameScreen extends JPanel {
 
     private void updateKeyCount() {
         int total = mapPanel.currentStage;
-        keyCount.setText("열쇠 " + (total - mapPanel.remainingKeys.size()) + "/" + total);
+        int collected = total - mapPanel.remainingKeys.size();
+        keyCount.setText(collected + " / " + total);
+        keyCount.setForeground(collected == total ? new Color(255, 214, 122) : TEXT);
     }
 
     void setObstacle(int index, double dx, double dy) {
@@ -203,8 +210,6 @@ final class GameScreen extends JPanel {
         private Image mapImage = loadMapImage(1);
         private List<Obstacle> obstacles = GameMap.createObstacles(1);
         private List<Point> remainingKeys = GameMap.createKeys(1);
-        private final Image keyImage = new ImageIcon(
-                GameScreen.class.getResource("/images/game/key.png")).getImage();
 
         private final Image mascotUp;
         private final Image mascotDown;
