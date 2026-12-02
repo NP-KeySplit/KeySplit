@@ -180,9 +180,8 @@ final class GameMap {
                 list.add(new RotatingObstacle(9, 2, 2, 0.005));
                 list.add(new RotatingObstacle(27, 2, 2, 0.01));
 
-                list.add(new RotatingObstacle(3, 6, 2.5, 0.005));
+                list.add(new RotatingObstacle(3, 6, 3, 0.005));
                 list.add(new RotatingObstacle(14, 6, 2, 0.005));
-                list.add(new RotatingObstacle(19, 6, 2, 0.015));
 
 
                 list.add(new MovingObstacle(18, 2, 4.0, 0.0, 0.02));
