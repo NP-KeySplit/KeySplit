@@ -143,7 +143,7 @@ final class GameScreen extends JPanel {
     }
 
     private void updateKeyCount() {
-        int total = mapPanel.currentStage;
+        int total = mapPanel.totalKeys;
         int collected = total - mapPanel.remainingKeys.size();
         keyCount.setText(collected + " / " + total);
         keyCount.setForeground(collected == total ? new Color(255, 214, 122) : TEXT);
@@ -210,6 +210,7 @@ final class GameScreen extends JPanel {
         private Image mapImage = loadMapImage(1);
         private List<Obstacle> obstacles = GameMap.createObstacles(1);
         private List<Point> remainingKeys = GameMap.createKeys(1);
+        private int totalKeys = remainingKeys.size();
 
         private final Image mascotUp;
         private final Image mascotDown;
@@ -231,6 +232,7 @@ final class GameScreen extends JPanel {
             this.mapImage = loadMapImage(stage);
             this.obstacles = GameMap.createObstacles(stage);
             this.remainingKeys = GameMap.createKeys(stage);
+            this.totalKeys = remainingKeys.size();
             repaint();
         }
 
