@@ -1,7 +1,4 @@
 import javax.swing.*;
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
-import java.io.IOException;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import java.awt.*;
@@ -150,30 +147,8 @@ final class GameMenuDialog extends JDialog {
     }
 
     static ImageIcon loadButtonIcon(String imageName) {
-        try {
-            BufferedImage image = ImageIO.read(GameMenuDialog.class.getResource("/images/game/" + imageName));
-            // Ignore transparent padding so every plaque has the same visible size.
-            int left = image.getWidth(), top = image.getHeight(), right = -1, bottom = -1;
-            for (int y = 0; y < image.getHeight(); y++) {
-                for (int x = 0; x < image.getWidth(); x++) {
-                    if ((image.getRGB(x, y) >>> 24) > 32) {
-                        left = Math.min(left, x);
-                        top = Math.min(top, y);
-                        right = Math.max(right, x);
-                        bottom = Math.max(bottom, y);
-                    }
-                }
-            }
-            if (right >= left && bottom >= top) {
-                image = image.getSubimage(left, top, right - left + 1, bottom - top + 1);
-            }
-            double scale = Math.min(326.0 / image.getWidth(), 56.0 / image.getHeight());
-            return new ImageIcon(image.getScaledInstance(
-                    Math.max(1, (int) Math.round(image.getWidth() * scale)),
-                    Math.max(1, (int) Math.round(image.getHeight() * scale)), Image.SCALE_SMOOTH));
-        } catch (IOException e) {
-            throw new IllegalStateException("Cannot load menu button: " + imageName, e);
-        }
+        return ImageUtils.loadIcon(GameMenuDialog.class, "/images/game/" + imageName,
+                326, 56, "Cannot load menu button: " + imageName);
     }
 
     private static JLabel label(String text, float size, Color color) {
