@@ -3,36 +3,17 @@ import javax.swing.border.EmptyBorder;
 import java.awt.*;
 
 final class ResultDialog extends JDialog {
-    private static final Color WOOD = new Color(79, 43, 24);
-    private static final Color GOLD = new Color(193, 144, 62);
-    private static final Color CREAM = new Color(250, 238, 208);
-    private static final Color TEAL = new Color(32, 103, 101);
+    private static final Color WOOD = UiTheme.WOOD;
+    private static final Color GOLD = UiTheme.GOLD;
+    private static final Color CREAM = UiTheme.CREAM;
+    private static final Color TEAL = UiTheme.TEAL;
 
     ResultDialog(JFrame owner, int deaths, long millis, int rank) {
         super(owner, "게임 클리어!", true);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setUndecorated(true);
         setResizable(false);
-        JPanel panel = new JPanel() {
-            @Override
-            protected void paintComponent(Graphics g) {
-                super.paintComponent(g);
-                g.setColor(WOOD);
-                g.fillRect(0, 0, getWidth(), getHeight());
-                g.setColor(GOLD);
-                g.drawRect(5, 5, getWidth() - 11, getHeight() - 11);
-                g.setColor(CREAM);
-                g.fillRect(14, 14, getWidth() - 28, getHeight() - 28);
-                for (int x : new int[]{3, getWidth() - 23}) {
-                    for (int y : new int[]{3, getHeight() - 23}) {
-                        g.setColor(GOLD);
-                        g.fillRect(x, y, 20, 20);
-                        g.setColor(WOOD);
-                        g.fillRect(x + 5, y + 5, 10, 10);
-                    }
-                }
-            }
-        };
+        JPanel panel = new ThemePanel();
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         panel.setBorder(new EmptyBorder(28, 32, 26, 32));
         JLabel mascot = new JLabel(new ImageIcon(ResultDialog.class.getResource("/images/mascot/fox_down.png")));

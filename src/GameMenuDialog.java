@@ -6,38 +6,12 @@ import java.awt.event.*;
 
 // 창 구성만 담당하며 서버 요청과 게임 상태 변경은 전달받은 리스너에서 처리함
 final class GameMenuDialog extends JDialog {
-    private static final Color WOOD = new Color(79, 43, 24);
-    private static final Color GOLD = new Color(193, 144, 62);
-    private static final Color CREAM = new Color(250, 238, 208);
-    private static final Color TEXT = new Color(78, 43, 25);
-    private static final Color MUTED = new Color(126, 94, 61);
-    private final JPanel panel = new JPanel(new BorderLayout(0, 20)) {
-        @Override
-        protected void paintComponent(Graphics g) {
-            super.paintComponent(g);
-            Graphics2D art = (Graphics2D) g.create();
-            art.setColor(WOOD);
-            art.fillRect(0, 0, getWidth(), getHeight());
-            art.setColor(GOLD);
-            art.drawRect(5, 5, getWidth() - 11, getHeight() - 11);
-            art.setPaint(new GradientPaint(0, 14, new Color(255, 247, 225),
-                    0, getHeight(), new Color(235, 213, 169)));
-            art.fillRect(14, 14, getWidth() - 28, getHeight() - 28);
-            art.setColor(GOLD);
-            art.drawRect(13, 13, getWidth() - 27, getHeight() - 27);
-            for (int x : new int[]{3, getWidth() - 23}) {
-                for (int y : new int[]{3, getHeight() - 23}) {
-                    art.setColor(GOLD);
-                    art.fillRect(x, y, 20, 20);
-                    art.setColor(WOOD);
-                    art.fillRect(x + 5, y + 5, 10, 10);
-                    art.setColor(new Color(238, 192, 100));
-                    art.fillRect(x + 8, y + 8, 4, 4);
-                }
-            }
-            art.dispose();
-        }
-    };
+    private static final Color WOOD = UiTheme.WOOD;
+    private static final Color GOLD = UiTheme.GOLD;
+    private static final Color CREAM = UiTheme.CREAM;
+    private static final Color TEXT = UiTheme.TEXT;
+    private static final Color MUTED = UiTheme.MUTED;
+    private final JPanel panel = new ThemePanel(new BorderLayout(0, 20), true);
     private JButton primaryButton;
 
     private GameMenuDialog(JFrame owner, String title, String description, JPanel chatPanel) {

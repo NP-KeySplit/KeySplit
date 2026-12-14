@@ -15,29 +15,10 @@ final class MusicSettingsDialog extends JDialog {
         setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
         setResizable(false);
         setUndecorated(true);
-        Color text = new Color(79, 43, 24);
-        Color gold = new Color(193, 144, 62);
-        Color teal = new Color(32, 103, 101);
-        JPanel panel = new JPanel(new BorderLayout(0, 22)) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                super.paintComponent(g);
-                g.setColor(text);
-                g.fillRect(0, 0, getWidth(), getHeight());
-                g.setColor(gold);
-                g.drawRect(5, 5, getWidth() - 11, getHeight() - 11);
-                g.setColor(new Color(250, 238, 208));
-                g.fillRect(14, 14, getWidth() - 28, getHeight() - 28);
-                for (int x : new int[]{3, getWidth() - 23}) {
-                    for (int y : new int[]{3, getHeight() - 23}) {
-                        g.setColor(gold);
-                        g.fillRect(x, y, 20, 20);
-                        g.setColor(text);
-                        g.fillRect(x + 5, y + 5, 10, 10);
-                    }
-                }
-            }
-        };
+        Color text = UiTheme.WOOD;
+        Color gold = UiTheme.GOLD;
+        Color teal = UiTheme.TEAL;
+        JPanel panel = new ThemePanel(new BorderLayout(0, 22));
         panel.setBorder(new EmptyBorder(30, 34, 26, 34));
         JLabel title = new JLabel(StartScreen.loadTitleIcon("music_title.png", 320, 58));
         title.setHorizontalAlignment(SwingConstants.CENTER);
