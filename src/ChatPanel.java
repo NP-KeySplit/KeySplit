@@ -32,7 +32,6 @@ final class ChatPanel extends JPanel {
         bottom.add(guide, BorderLayout.NORTH);
         JPanel inputPanel = new JPanel(new BorderLayout(6, 0));
         chatInput.setFont(chatFont);
-        chatInput.setToolTipText("전체 채팅 또는 /to 닉네임 내용 (내용 1~200자)");
         inputPanel.add(chatInput, BorderLayout.CENTER);
         chatSendButton.setFocusable(false);
         inputPanel.add(chatSendButton, BorderLayout.EAST);

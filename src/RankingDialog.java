@@ -51,7 +51,6 @@ final class RankingDialog extends JDialog {
                             : row % 2 == 0 ? CREAM : new Color(243, 229, 199));
                     setForeground(column == 0 ? TEAL : WOOD);
                 }
-                setToolTipText(value == null ? null : value.toString());
                 return this;
             }
         });

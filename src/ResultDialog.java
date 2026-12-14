@@ -60,7 +60,6 @@ final class ResultDialog extends JDialog {
                 (int) Math.round(source.getIconWidth() * scale),
                 (int) Math.round(source.getIconHeight() * scale), Image.SCALE_SMOOTH)));
         value.setIconTextGap(12);
-        value.setToolTipText(tooltip);
         value.getAccessibleContext().setAccessibleName(tooltip + " " + text);
         panel.add(value);
         return panel;

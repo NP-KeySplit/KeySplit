@@ -113,7 +113,6 @@ final class GameMenuDialog extends JDialog {
         button.setOpaque(false);
         button.setMargin(new Insets(2, 2, 2, 2));
         button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        button.setToolTipText(text);
         button.getAccessibleContext().setAccessibleName(text);
         if (primary) primaryButton = button;
         button.addActionListener(action);

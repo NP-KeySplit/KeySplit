@@ -271,7 +271,6 @@ public class LobbyScreen extends JFrame {
 
         for (JButton b : new JButton[]{backButton, resetButton, startButton, rankingButton}) {
             b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            b.setToolTipText(b.getText());
             b.setText("");
             b.setBorderPainted(false);
             b.setContentAreaFilled(false);
@@ -296,7 +295,6 @@ public class LobbyScreen extends JFrame {
         nickLabels[index].setText(name.isEmpty() ? "참가 대기 중" : name);
         nickLabels[index].setIcon(!name.isEmpty() && name.equals(hostNickname) ? crownIcon : null);
         nickLabels[index].setIconTextGap(4);
-        nickLabels[index].setToolTipText(name.isEmpty() ? null : name);
     }
 
     private JPanel createPlayerTile() {
