@@ -375,11 +375,15 @@ public class ServerScreen extends JFrame {
             ArrayList<String> allKeys = new ArrayList<>(
                     Arrays.asList("W", "A", "S", "D"));
 
-            int[] allocation = n == 2
-                    ? new int[]{2, 2}
-                    : n == 3
-                    ? new int[]{2, 1, 1}
-                    : new int[]{1, 1, 1, 1};
+            int[] allocation;
+            if (n == 2) {
+                allocation = new int[]{2, 2};
+            } else if (n == 3) {
+                allocation = new int[]{1, 1, 1};
+                allocation[(int) (Math.random() * 3)]++; // 0, 1, 2 중 랜덤 한 명만 2가 됨
+            } else {
+                allocation = new int[]{1, 1, 1, 1};
+            }
 
             String oldAssignment = "";
 
