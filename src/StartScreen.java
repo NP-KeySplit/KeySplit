@@ -1,3 +1,5 @@
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.*;
@@ -18,9 +20,7 @@ public class StartScreen extends JFrame {
         }
     };
 
-    private final JLabel title = new JLabel("WASD", SwingConstants.CENTER);
-    private final JLabel subtitle = new JLabel(
-            "2~4인 협동 키보드 게임", SwingConstants.CENTER);
+    private final JLabel title = new JLabel("", SwingConstants.CENTER);
 
     private final JButton host = new JButton("호스트");
     private final JButton join = new JButton("참여하기");
@@ -31,14 +31,13 @@ public class StartScreen extends JFrame {
     private boolean enteredLobby;
 
     public StartScreen() {
-        setTitle("WASD - 시작 화면");
+        setTitle("키스플릿 - 시작 화면");
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setResizable(false);
         screen.setPreferredSize(new Dimension(715, 390));
         setContentPane(screen);
 
         screen.add(title);
-        screen.add(subtitle);
         screen.add(host);
         screen.add(join);
         screen.add(exit);
@@ -69,23 +68,20 @@ public class StartScreen extends JFrame {
             }
         });
 
-        title.setFont(new Font("Malgun Gothic", Font.BOLD, 44));
-        title.setForeground(new Color(9, 49, 106));
-        title.setBounds(0, 46, 715, 66);
-        subtitle.setFont(new Font("Malgun Gothic", Font.BOLD, 17));
-        subtitle.setForeground(new Color(9, 49, 106));
-        subtitle.setBounds(0, 114, 715, 28);
+        title.setIcon(loadTitleIcon("title.png", 400, 88));
+        title.getAccessibleContext().setAccessibleName("키스플릿");
+        title.setBounds(0, 45, 715, 88);
 
         host.setBounds(215, 152, 285, 49);
         join.setBounds(215, 215, 285, 49);
         exit.setBounds(215, 278, 285, 49);
-        settings.setBounds(640, 11, 65, 30);
+        settings.setBounds(610, 12, 90, 40);
 
         // 버튼 PNG에 글자가 포함되어 있어 별도 텍스트를 표시하지 않음
         host.setIcon(new ImageIcon(getClass().getResource("/images/start/host.png")));
         join.setIcon(new ImageIcon(getClass().getResource("/images/start/join.png")));
         exit.setIcon(new ImageIcon(getClass().getResource("/images/start/exit.png")));
-        settings.setIcon(new ImageIcon(getClass().getResource("/images/start/settings.png")));
+        settings.setIcon(loadTitleIcon("settings.png", 90, 40));
 
         for (JButton b : new JButton[]{host, join, exit, settings}) {
             b.setText("");
@@ -108,6 +104,32 @@ public class StartScreen extends JFrame {
         Music.play("lobby.wav");
     }
 
+    static ImageIcon loadTitleIcon(String filename, int maxWidth, int maxHeight) {
+        try {
+            BufferedImage image = ImageIO.read(StartScreen.class.getResource("/images/start/" + filename));
+            int left = image.getWidth(), top = image.getHeight(), right = -1, bottom = -1;
+            for (int y = 0; y < image.getHeight(); y++) {
+                for (int x = 0; x < image.getWidth(); x++) {
+                    if ((image.getRGB(x, y) >>> 24) > 32) {
+                        left = Math.min(left, x);
+                        top = Math.min(top, y);
+                        right = Math.max(right, x);
+                        bottom = Math.max(bottom, y);
+                    }
+                }
+            }
+            if (right >= left && bottom >= top) {
+                image = image.getSubimage(left, top, right - left + 1, bottom - top + 1);
+            }
+            double scale = Math.min((double) maxWidth / image.getWidth(), (double) maxHeight / image.getHeight());
+            return new ImageIcon(image.getScaledInstance(
+                    Math.max(1, (int) Math.round(image.getWidth() * scale)),
+                    Math.max(1, (int) Math.round(image.getHeight() * scale)), Image.SCALE_SMOOTH));
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot load start title: " + filename, e);
+        }
+    }
+
     private void openHostDialog() {
         JTextField ip = new JTextField("127.0.0.1", 15);
         JTextField port = new JTextField("5000", 8);
@@ -117,10 +139,7 @@ public class StartScreen extends JFrame {
         fields.add(new JLabel("PORT"));
         fields.add(port);
 
-        int option = JOptionPane.showConfirmDialog(
-                this, fields, "호스트 서버 설정",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        if (option != JOptionPane.OK_OPTION) return;
+        if (!ConnectionDialog.showForm(this, "호스트 서버 설정", fields)) return;
 
         Integer number = validPort(port.getText());
         if (ip.getText().trim().isEmpty() || number == null) {
@@ -144,10 +163,7 @@ public class StartScreen extends JFrame {
         fields.add(new JLabel("PORT"));
         fields.add(port);
 
-        int option = JOptionPane.showConfirmDialog(
-                this, fields, "서버 참여",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        if (option != JOptionPane.OK_OPTION) return;
+        if (!ConnectionDialog.showForm(this, "서버 참여", fields)) return;
 
         String nickname = name.getText().trim();
         String address = ip.getText().trim();

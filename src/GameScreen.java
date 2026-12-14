@@ -11,21 +11,21 @@ final class GameScreen extends JPanel {
     private static final Color NAVY = new Color(16, 37, 71);
     private static final Color TEXT = new Color(233, 242, 255);
 
-    private final JLabel keys = new JLabel();
+    private final JPanel assignedKeyCaps = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
     private final JLabel title = new JLabel();
-    private final JLabel deaths = new JLabel("데스 0");
+    private final JLabel deaths = new JLabel("0");
     private final JLabel keyCount = new JLabel();
     private final Image keyImage = new ImageIcon(
             GameScreen.class.getResource("/images/game/key.png")).getImage();
-    private final JLabel elapsed = new JLabel("시간 " + formatElapsed(0));
+    private final JLabel elapsed = new JLabel(formatElapsed(0));
     private final JLabel status = new JLabel();
     private final MapPanel mapPanel;
     // 화면 표시용 시간이며 최종 클리어 기록은 서버에서 계산함
     private final Timer elapsedTimer = new Timer(100, new ActionListener() {
-        @Override
+    @Override
         public void actionPerformed(ActionEvent e) {
             long elapsedMillis = (System.nanoTime() - displayStartNanos) / 1_000_000;
-            elapsed.setText("시간 " + formatElapsed(elapsedMillis));
+            elapsed.setText(formatElapsed(elapsedMillis));
         }
     });
     private long displayStartNanos;
@@ -35,12 +35,81 @@ final class GameScreen extends JPanel {
     private double crashX = -1;
     private double crashY = -1;
     private boolean showCrash = false;
-    private javax.swing.Timer crashTimer;
+    private Timer crashTimer;
 
     private Image obstacleImage;
 
 
 
+
+    private JPanel createStatBox(JLabel value, String imageName, int width) {
+        value.setForeground(TEXT);
+        value.setFont(new Font(Font.MONOSPACED, Font.BOLD, 17));
+        value.setHorizontalAlignment(SwingConstants.CENTER);
+        ImageIcon source = new ImageIcon(GameScreen.class.getResource("/images/game/" + imageName));
+        double scale = 32.0 / Math.max(source.getIconWidth(), source.getIconHeight());
+        value.setIcon(new ImageIcon(source.getImage().getScaledInstance(
+                Math.max(1, (int) Math.round(source.getIconWidth() * scale)),
+                Math.max(1, (int) Math.round(source.getIconHeight() * scale)), Image.SCALE_SMOOTH)));
+        value.setIconTextGap(8);
+        JPanel box = new JPanel(new BorderLayout()) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D graphics = (Graphics2D) g.create();
+                graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                graphics.setColor(new Color(16, 37, 71, 225));
+                graphics.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
+                graphics.setColor(new Color(221, 174, 86));
+                graphics.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 16, 16);
+                graphics.dispose();
+            }
+        };
+        box.setOpaque(false);
+        box.setBorder(new EmptyBorder(5, 8, 5, 8));
+        box.setPreferredSize(new Dimension(width, 46));
+        box.add(value, BorderLayout.CENTER);
+        return box;
+    }
+
+    private JPanel createParchmentPanel() {
+        JPanel panel = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D graphics = (Graphics2D) g.create();
+                graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                graphics.setColor(new Color(104, 61, 25));
+                graphics.fillRoundRect(0, 3, getWidth() - 1, getHeight() - 4, 12, 12);
+                graphics.setPaint(new GradientPaint(0, 0, new Color(255, 246, 218),
+                        0, getHeight(), new Color(238, 205, 147)));
+                graphics.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 5, 12, 12);
+                graphics.setColor(new Color(206, 158, 73));
+                graphics.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 5, 12, 12);
+                graphics.dispose();
+            }
+        };
+        panel.setOpaque(false);
+        return panel;
+    }
+
+    private void updateAssignedKeys(String assignedKeys) {
+        assignedKeyCaps.removeAll();
+        for (String key : assignedKeys.split(",")) {
+            if (key.trim().isEmpty()) continue;
+            JPanel cap = createParchmentPanel();
+            cap.setLayout(new BorderLayout());
+            cap.setPreferredSize(new Dimension(42, 46));
+            cap.setBorder(new EmptyBorder(0, 0, 4, 0));
+            JLabel label = new JLabel(key.trim().toUpperCase(Locale.ROOT), SwingConstants.CENTER);
+            label.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 21));
+            label.setForeground(new Color(102, 58, 24));
+            cap.add(label, BorderLayout.CENTER);
+            assignedKeyCaps.add(cap);
+        }
+        assignedKeyCaps.revalidate();
+        assignedKeyCaps.repaint();
+    }
 
     GameScreen(Image mascot) {
         setLayout(new BorderLayout(0, 10));
@@ -60,34 +129,31 @@ final class GameScreen extends JPanel {
         setFocusable(true);
 
         setStage(1);
-        title.setForeground(TEXT);
+        title.setForeground(new Color(102, 58, 24));
         title.setFont(title.getFont().deriveFont(Font.BOLD, 21f));
-        keys.setForeground(TEXT);
-        keys.setFont(keys.getFont().deriveFont(Font.BOLD, 15f));
 
-        JPanel header = new JPanel(new GridLayout(1, 3));
+        JPanel header = new JPanel(new BorderLayout(12, 0));
         header.setOpaque(false);
-        header.add(title);
-        deaths.setForeground(TEXT);
-        deaths.setFont(keys.getFont());
-        deaths.setHorizontalAlignment(SwingConstants.CENTER);
-        elapsed.setForeground(TEXT);
-        elapsed.setFont(keys.getFont());
-        elapsed.setHorizontalAlignment(SwingConstants.CENTER);
-        keyCount.setForeground(TEXT);
-        keyCount.setFont(keys.getFont());
-        keyCount.setHorizontalAlignment(SwingConstants.CENTER);
-        keyCount.setIcon(new ImageIcon(keyImage.getScaledInstance(32, 32, Image.SCALE_SMOOTH)));
-        keyCount.setIconTextGap(5);
-        keyCount.setToolTipText("획득한 열쇠 / 필요한 열쇠");
-        JPanel stats = new JPanel(new GridLayout(1, 3));
+        JPanel stageBadge = createParchmentPanel();
+        stageBadge.setLayout(new BorderLayout());
+        stageBadge.setBorder(new EmptyBorder(8, 16, 8, 16));
+        stageBadge.add(title, BorderLayout.CENTER);
+        header.add(stageBadge, BorderLayout.WEST);
+        JPanel stats = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
         stats.setOpaque(false);
-        stats.add(elapsed);
-        stats.add(deaths);
-        stats.add(keyCount);
-        header.add(stats);
-        keys.setHorizontalAlignment(SwingConstants.RIGHT);
-        header.add(keys);
+        stats.add(createStatBox(elapsed, "clock.png", 154));
+        stats.add(createStatBox(deaths, "skull.png", 104));
+        stats.add(createStatBox(keyCount, "key.png", 114));
+        header.add(stats, BorderLayout.CENTER);
+        JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        controls.setOpaque(false);
+        JLabel controlsTitle = new JLabel("\uB0B4 \uC870\uC791 \uD0A4");
+        controlsTitle.setForeground(new Color(255, 232, 185));
+        controlsTitle.setFont(controlsTitle.getFont().deriveFont(Font.BOLD, 15f));
+        assignedKeyCaps.setOpaque(false);
+        controls.add(controlsTitle);
+        controls.add(assignedKeyCaps);
+        header.add(controls, BorderLayout.EAST);
         add(header, BorderLayout.NORTH);
         mapPanel = new MapPanel(mascot);
         updateKeyCount();
@@ -107,17 +173,17 @@ final class GameScreen extends JPanel {
     void start(String assignedKeys) {
         setStage(1);
         setDeathCount(0);
-        elapsed.setText("시간 " + formatElapsed(0));
+        elapsed.setText(formatElapsed(0));
         displayStartNanos = System.nanoTime();
         elapsedTimer.restart();
-        keys.setText("내 담당 키   " + assignedKeys.replace(",", "  "));
+        updateAssignedKeys(assignedKeys);
         mapPanel.setDirection('D');
         setPosition(GameMap.START_COLUMN, GameMap.START_ROW);
         setStatus("담당 키를 눌러 캐릭터를 한 칸씩 이동하세요.");
     }
 
     void setStage(int stage) {
-        title.setText("KEYSPLIT  /  0" + stage);
+        title.setText("STAGE " + stage);
         if (mapPanel != null) {
             mapPanel.setStage(stage);
             updateKeyCount();
@@ -145,7 +211,7 @@ final class GameScreen extends JPanel {
     // 서버가 보낸 플레이 시간으로 화면을 맞춘 뒤 재개 시점부터 다시 증가시킴
     void setPaused(boolean paused, long elapsedMillis) {
         elapsedTimer.stop();
-        elapsed.setText("시간 " + formatElapsed(elapsedMillis));
+        elapsed.setText(formatElapsed(elapsedMillis));
         displayStartNanos = System.nanoTime() - elapsedMillis * 1_000_000;
         if (paused) {
             if (crashTimer != null) crashTimer.stop();
@@ -160,7 +226,7 @@ final class GameScreen extends JPanel {
     }
 
     void setDeathCount(int deathCount) {
-        deaths.setText("데스 " + deathCount);
+        deaths.setText(Integer.toString(deathCount));
     }
 
     void setPosition(double column, double row) {
@@ -185,7 +251,7 @@ final class GameScreen extends JPanel {
             crashTimer.stop();
         }
 
-        crashTimer = new javax.swing.Timer(300, new ActionListener() {
+        crashTimer = new Timer(300, new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
                 showCrash = false;

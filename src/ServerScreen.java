@@ -1,4 +1,5 @@
 
+import java.util.List;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
@@ -17,8 +18,6 @@ public class ServerScreen extends JFrame {
     private final RankingStore ranking = new RankingStore(new File("ranking.txt"));
     private final ArrayList<String> gamePlayers = new ArrayList<>();
     private final JTextArea inputLog = new JTextArea();
-    private final JLabel status =
-            new JLabel("서버 시작 중...");
 
     private final DefaultTableModel model =
             new DefaultTableModel(
@@ -47,8 +46,8 @@ public class ServerScreen extends JFrame {
     private int deathCount;
     private long gameStartNanos;
     private int stage = 1;
-    private java.util.List<Point> remainingKeys = new ArrayList<>();
-    private java.util.List<Obstacle> obstacles = new ArrayList<>();
+    private List<Point> remainingKeys = new ArrayList<>();
+    private List<Obstacle> obstacles = new ArrayList<>();
 
 
 
@@ -90,11 +89,8 @@ public class ServerScreen extends JFrame {
         JLabel address = new JLabel(
                 "서버 IP: " + ip + "     PORT: " + port);
         address.setFont(font.deriveFont(Font.BOLD, 13f));
-        header.add(address, BorderLayout.NORTH);
+        header.add(address, BorderLayout.CENTER);
 
-        JPanel subheader = new JPanel(new BorderLayout());
-        status.setFont(font);
-        subheader.add(status, BorderLayout.CENTER);
 
         JButton stop = new JButton("서버 종료");
         stop.setFont(font);
@@ -102,9 +98,8 @@ public class ServerScreen extends JFrame {
             stopServer();
             stop.setEnabled(false);
         });
-        subheader.add(stop, BorderLayout.EAST);
+        header.add(stop, BorderLayout.EAST);
 
-        header.add(subheader, BorderLayout.SOUTH);
         root.add(header, BorderLayout.NORTH);
 
         JTable table = new JTable(model);
@@ -126,14 +121,10 @@ public class ServerScreen extends JFrame {
         JScrollPane logPane = new JScrollPane(inputLog);
         logPane.setBorder(
                 BorderFactory.createTitledBorder(
-                        "WASD 키 입력 및 접속 기록 (채팅 없음)"));
+                        "WASD 키 입력 및 접속 기록"));
         root.add(logPane, BorderLayout.CENTER);
 
-        JLabel guide = new JLabel(
-                "2명 이상 접속 → 키 배정 리셋 → 게임 시작 "
-                        + "(게임 화면은 추후 구현)");
-        guide.setFont(font.deriveFont(10f));
-        root.add(guide, BorderLayout.SOUTH);
+
     }
 
     // 서버 실행
@@ -145,7 +136,6 @@ public class ServerScreen extends JFrame {
                     new InetSocketAddress(ip, port));
 
             running = true;
-            status.setText("서버 실행 중 / 접속 대기");
             append("[서버] " + ip + ":" + port + " 접속 대기");
 
             Thread accept = new Thread(this::acceptClients);
@@ -156,8 +146,6 @@ public class ServerScreen extends JFrame {
             ensureMovementThread();
 
         } catch (IOException e) {
-            status.setText(
-                    "서버 시작 실패: " + e.getMessage());
 
             append("[오류] " + e.getMessage());
 
@@ -744,8 +732,6 @@ public class ServerScreen extends JFrame {
                 u.closeSocket();
             }
         }
-
-        status.setText("서버 종료");
         append("[서버] 종료되었습니다.");
     }
 
