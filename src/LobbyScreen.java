@@ -297,9 +297,9 @@ public class LobbyScreen extends JFrame {
         startReceiving();
     }
 
-    private ImageIcon loadLobbyIcon(String filename, int maxWidth, int maxHeight) {
+    static ImageIcon loadLobbyIcon(String filename, int maxWidth, int maxHeight) {
         try {
-            BufferedImage image = ImageIO.read(getClass().getResource("/images/lobby/" + filename));
+            BufferedImage image = ImageIO.read(LobbyScreen.class.getResource("/images/lobby/" + filename));
             int left = image.getWidth(), top = image.getHeight(), right = -1, bottom = -1;
             for (int y = 0; y < image.getHeight(); y++) {
                 for (int x = 0; x < image.getWidth(); x++) {
@@ -812,18 +812,7 @@ public class LobbyScreen extends JFrame {
             }
         }
 
-        JTable table = new JTable(model);
-        table.getColumnModel().getColumn(1).setPreferredWidth(260);
-        JScrollPane scroll = new JScrollPane(table);
-        scroll.setPreferredSize(new Dimension(520, 200));
-        rankingDialog = new JDialog(this, "팀 랭킹", false);
-        rankingDialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-        rankingDialog.add(scroll);
-        if (model.getRowCount() == 0) {
-            rankingDialog.add(new JLabel("아직 클리어 기록이 없습니다.", SwingConstants.CENTER),
-                    BorderLayout.SOUTH);
-        }
-        rankingDialog.pack();
+        rankingDialog = new RankingDialog(this, model);
         rankingDialog.setLocationRelativeTo(this);
         rankingDialog.setVisible(true);
     }

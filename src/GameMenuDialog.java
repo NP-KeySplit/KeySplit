@@ -149,7 +149,7 @@ final class GameMenuDialog extends JDialog {
         return button;
     }
 
-    private static ImageIcon loadButtonIcon(String imageName) {
+    static ImageIcon loadButtonIcon(String imageName) {
         try {
             BufferedImage image = ImageIO.read(GameMenuDialog.class.getResource("/images/game/" + imageName));
             // Ignore transparent padding so every plaque has the same visible size.
