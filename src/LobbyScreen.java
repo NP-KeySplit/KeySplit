@@ -725,7 +725,21 @@ public class LobbyScreen extends JFrame {
                     }
                 }
             });
-            panel.add(resume, BorderLayout.SOUTH);
+            JButton lobby = new JButton("로비로 돌아가기");
+            lobby.setFont(new Font("Malgun Gothic", Font.BOLD, 18));
+            lobby.addActionListener(new ActionListener() {
+                @Override
+                public void actionPerformed(ActionEvent e) {
+                    if (connected && !closing && gameStarted && paused && isHost) {
+                        send("/return_lobby");
+                    }
+                }
+            });
+            JPanel buttons = new JPanel(new GridLayout(1, 2, 12, 0));
+            buttons.setOpaque(false);
+            buttons.add(resume);
+            buttons.add(lobby);
+            panel.add(buttons, BorderLayout.SOUTH);
         } else {
             panel.add(resultLabel("방장의 게임 재개를 기다려 주세요", 14f,
                     new Color(179, 202, 231)), BorderLayout.SOUTH);

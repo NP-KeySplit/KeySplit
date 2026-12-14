@@ -524,6 +524,39 @@ public class ServerScreen extends JFrame {
         }
     }
 
+    // 접속과 방장은 유지하고 진행 중인 게임만 종료하여 전체 참가자를 로비로 돌려보냄
+    private void returnAllToLobby(ClientHandler requester) {
+        synchronized (users) {
+            if (requester != host) {
+                requester.send("STATUS|방장만 전체 참가자를 로비로 이동시킬 수 있습니다.");
+                return;
+            }
+            if (!gameStarted || !paused) return;
+
+            // 중도 종료이므로 랭킹은 저장하지 않고 다음 게임에 필요한 상태 초기화함
+            gameStarted = false;
+            paused = false;
+            moving = false;
+            currentDirection = ' ';
+            gameStartNanos = 0;
+            pauseStartNanos = 0;
+            totalPausedNanos = 0;
+            stage = 1;
+            deathCount = 0;
+            position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
+            remainingKeys.clear();
+            obstacles.clear();
+            gamePlayers.clear();
+            resetKeys();
+
+            broadcastUsersAndKeys();
+            broadcast("GAME_STATE|WAITING");
+            broadcast("CHAT_SYSTEM|방장이 게임을 종료하여 모두 로비로 돌아왔습니다.");
+            // 정지 중 대기하던 이동 스레드도 깨워 다음 게임을 받을 수 있도록 함
+            users.notifyAll();
+        }
+    }
+
     // users 잠금 안에서 호출하며 정지 중에는 정지 시작 시각을 기준으로 시간 고정함
     private long elapsedMillis() {
         long end = paused ? pauseStartNanos : System.nanoTime();
@@ -861,6 +894,9 @@ public class ServerScreen extends JFrame {
 
                     } else if (msg.equals("/resume_game")) {
                         setPaused(this, false);
+
+                    } else if (msg.equals("/return_lobby")) {
+                        returnAllToLobby(this);
 
                     } else if (msg.equals("/ranking")) {
                         synchronized (users) {
