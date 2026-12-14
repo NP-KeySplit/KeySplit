@@ -604,83 +604,33 @@ public class LobbyScreen extends JFrame {
         }
     }
 
-    // 개인 메뉴에서는 서버 상태와 타이머를 변경하지 않아 다른 참가자의 게임도 계속 진행됨
+    // 창에는 버튼 동작만 전달하고 연결 및 게임 상태 검사는 여기서 처리함
     private void showGameMenu() {
         if (!connected || closing || !gameStarted || paused || menuDialog != null) return;
-        JDialog dialog = new JDialog(gameWindow, "게임 메뉴", false);
-        dialog.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
-        dialog.setResizable(false);
-        JPanel panel = new JPanel(new BorderLayout(0, 24));
-        panel.setBackground(new Color(16, 37, 71));
-        panel.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(new Color(142, 190, 246), 2),
-                new EmptyBorder(28, 36, 28, 36)));
-        JPanel message = new JPanel(new GridLayout(0, 1, 0, 12));
-        message.setOpaque(false);
-        message.add(resultLabel("게임 메뉴", 28f, new Color(233, 242, 255)));
-        message.add(resultLabel("게임은 계속 진행 중입니다", 16f, new Color(179, 202, 231)));
-        panel.add(message, BorderLayout.CENTER);
-
-        // 메뉴 창과 버튼에 같은 키 리스너를 연결하여 ESC로 메뉴 닫기 가능함
-        KeyAdapter menuKeys = new KeyAdapter() {
-            @Override
-            public void keyPressed(KeyEvent e) {
-                if (e.getKeyCode() == KeyEvent.VK_ESCAPE) closeGameMenu();
-            }
-        };
-        dialog.addKeyListener(menuKeys);
-        JPanel buttons = new JPanel(new GridLayout(0, 1, 0, 10));
-        buttons.setOpaque(false);
-        JButton back = new JButton("돌아가기");
-        back.setFont(new Font("Malgun Gothic", Font.BOLD, 18));
-        back.setBackground(new Color(255, 209, 102));
-        back.setForeground(new Color(16, 37, 71));
-        back.addActionListener(new ActionListener() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                closeGameMenu();
-            }
-        });
-        back.addKeyListener(menuKeys);
-        buttons.add(back);
-        if (isHost) {
-            JButton pause = new JButton("일시정지");
-            pause.setFont(new Font("Malgun Gothic", Font.BOLD, 18));
-            pause.addActionListener(new ActionListener() {
-                @Override
-                public void actionPerformed(ActionEvent e) {
-                    if (connected && !closing && gameStarted && !paused && isHost) {
-                        send("/pause_game");
+        GameMenuDialog dialog = GameMenuDialog.createMenu(gameWindow, isHost,
+                new ActionListener() {
+                    @Override
+                    public void actionPerformed(ActionEvent e) {
+                        closeGameMenu();
                     }
-                }
-            });
-            pause.addKeyListener(menuKeys);
-            buttons.add(pause);
-        }
-        JButton leave = new JButton("방 나가기");
-        leave.setFont(new Font("Malgun Gothic", Font.BOLD, 18));
-        leave.addActionListener(new ActionListener() {
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                closeAndReturn();
-            }
-        });
-        leave.addKeyListener(menuKeys);
-        buttons.add(leave);
-        panel.add(buttons, BorderLayout.SOUTH);
-        dialog.addWindowListener(new WindowAdapter() {
-            @Override
-            public void windowClosing(WindowEvent e) {
-                closeGameMenu();
-            }
-        });
-        dialog.setContentPane(panel);
-        dialog.pack();
-        dialog.setLocationRelativeTo(gameWindow);
+                },
+                new ActionListener() {
+                    @Override
+                    public void actionPerformed(ActionEvent e) {
+                        if (connected && !closing && gameStarted && !paused && isHost) {
+                            send("/pause_game");
+                        }
+                    }
+                },
+                new ActionListener() {
+                    @Override
+                    public void actionPerformed(ActionEvent e) {
+                        closeAndReturn();
+                    }
+                });
         menuDialog = dialog;
-        showGameShade();
-        dialog.setVisible(true);
-        back.requestFocusInWindow();
+        GameMenuDialog.showShade(gameWindow);
+        dialog.showDialog();
     }
 
     private void closeGameMenu() {
@@ -693,84 +643,31 @@ public class LobbyScreen extends JFrame {
         if (connected && !closing && gameStarted && !paused) gameScreen.requestFocusInWindow();
     }
 
-    // 모든 참가자에게 정지 안내를 띄우고 방장에게만 재개 버튼 표시함
     private void showPauseDialog() {
         closeGameMenu();
         if (pauseDialog != null) return;
-        JDialog dialog = new JDialog(gameWindow, "일시정지", false);
-        // 창을 닫아 개인 화면만 재개되는 상황 방지함
-        dialog.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
-        dialog.setResizable(false);
-        JPanel panel = new JPanel(new BorderLayout(0, 24));
-        panel.setBackground(new Color(16, 37, 71));
-        panel.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(new Color(142, 190, 246), 2),
-                new EmptyBorder(28, 36, 28, 36)));
-        JPanel message = new JPanel(new GridLayout(0, 1, 0, 12));
-        message.setOpaque(false);
-        message.add(resultLabel("일시정지", 28f, new Color(233, 242, 255)));
-        message.add(resultLabel(isHost ? "모두의 게임과 시간이 멈췄어요"
-                : "방장이 게임을 일시정지했습니다", 16f, new Color(179, 202, 231)));
-        panel.add(message, BorderLayout.NORTH);
-        // 같은 채팅 패널을 옮겨 기록과 입력 내용을 복사하거나 다시 수신하지 않고 공유함
-        chatPanel.setPreferredSize(new Dimension(430, 250));
-        chatPanel.setBorder(BorderFactory.createTitledBorder("채팅"));
-        panel.add(chatPanel, BorderLayout.CENTER);
-        if (isHost) {
-            JButton resume = new JButton("게임 재개");
-            resume.setFont(new Font("Malgun Gothic", Font.BOLD, 18));
-            resume.setBackground(new Color(255, 209, 102));
-            resume.setForeground(new Color(16, 37, 71));
-            resume.addActionListener(new ActionListener() {
-                @Override
-                public void actionPerformed(ActionEvent e) {
-                    if (connected && !closing && gameStarted && paused && isHost) {
-                        send("/resume_game");
+        GameMenuDialog dialog = GameMenuDialog.createPause(gameWindow, isHost, chatPanel,
+                new ActionListener() {
+                    @Override
+                    public void actionPerformed(ActionEvent e) {
+                        if (connected && !closing && gameStarted && paused && isHost) {
+                            send("/resume_game");
+                        }
                     }
-                }
-            });
-            JButton lobby = new JButton("로비로 돌아가기");
-            lobby.setFont(new Font("Malgun Gothic", Font.BOLD, 18));
-            lobby.addActionListener(new ActionListener() {
-                @Override
-                public void actionPerformed(ActionEvent e) {
-                    if (connected && !closing && gameStarted && paused && isHost) {
-                        send("/return_lobby");
+                },
+                new ActionListener() {
+                    @Override
+                    public void actionPerformed(ActionEvent e) {
+                        if (connected && !closing && gameStarted && paused && isHost) {
+                            send("/return_lobby");
+                        }
                     }
-                }
-            });
-            JPanel buttons = new JPanel(new GridLayout(1, 2, 12, 0));
-            buttons.setOpaque(false);
-            buttons.add(resume);
-            buttons.add(lobby);
-            panel.add(buttons, BorderLayout.SOUTH);
-        } else {
-            panel.add(resultLabel("방장의 게임 재개를 기다려 주세요", 14f,
-                    new Color(179, 202, 231)), BorderLayout.SOUTH);
-        }
-        dialog.setContentPane(panel);
-        dialog.pack();
-        dialog.setLocationRelativeTo(gameWindow);
+                });
         pauseDialog = dialog;
-        showGameShade();
-        dialog.setVisible(true);
+        GameMenuDialog.showShade(gameWindow);
+        dialog.showDialog();
         chatArea.setCaretPosition(chatArea.getDocument().getLength());
         chatInput.requestFocusInWindow();
-    }
-
-    // 두 메뉴에 같은 배경 효과를 적용하며 서버의 게임 진행 상태는 변경하지 않음
-    private void showGameShade() {
-        JPanel shade = new JPanel() {
-            @Override
-            protected void paintComponent(Graphics g) {
-                g.setColor(new Color(0, 0, 0, 140));
-                g.fillRect(0, 0, getWidth(), getHeight());
-            }
-        };
-        shade.setOpaque(false);
-        shade.addMouseListener(new MouseAdapter() { });
-        gameWindow.setGlassPane(shade);
-        shade.setVisible(true);
     }
 
     private void closePauseDialog() {
