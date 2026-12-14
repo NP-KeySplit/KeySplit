@@ -53,6 +53,7 @@ public class LobbyScreen extends JFrame {
     private final JButton rankingButton = new JButton("랭킹");
 
     // 로비 채팅의 출력 영역, 입력칸, 전송 버튼 구성
+    private final JPanel chatPanel = new JPanel(new BorderLayout(6, 6));
     private final JTextArea chatArea = new JTextArea();
     private final JTextField chatInput = new JTextField();
     private final JButton chatSendButton = new JButton("전송");
@@ -280,7 +281,6 @@ public class LobbyScreen extends JFrame {
     }
 
     private void buildChatPanel() {
-        JPanel chatPanel = new JPanel(new BorderLayout(6, 6));
         chatPanel.setBounds(373, 74, 324, 225);
         chatPanel.setBorder(BorderFactory.createTitledBorder("로비 채팅"));
         screen.add(chatPanel);
@@ -314,7 +314,7 @@ public class LobbyScreen extends JFrame {
     private class ChatAction implements ActionListener {
         @Override
         public void actionPerformed(ActionEvent e) {
-            if (!connected || closing || gameStarted) return;
+            if (!canChat()) return;
             String text = chatInput.getText();
             if (text.contains("\n") || text.contains("\r")) {
                 appendChat("[시스템] 채팅은 한 줄로 입력해 주세요.");
@@ -631,7 +631,7 @@ public class LobbyScreen extends JFrame {
         dialog.addKeyListener(menuKeys);
         JPanel buttons = new JPanel(new GridLayout(0, 1, 0, 10));
         buttons.setOpaque(false);
-        JButton back = new JButton("메뉴 닫기");
+        JButton back = new JButton("돌아가기");
         back.setFont(new Font("Malgun Gothic", Font.BOLD, 18));
         back.setBackground(new Color(255, 209, 102));
         back.setForeground(new Color(16, 37, 71));
@@ -644,7 +644,7 @@ public class LobbyScreen extends JFrame {
         back.addKeyListener(menuKeys);
         buttons.add(back);
         if (isHost) {
-            JButton pause = new JButton("전체 일시정지");
+            JButton pause = new JButton("일시정지");
             pause.setFont(new Font("Malgun Gothic", Font.BOLD, 18));
             pause.addActionListener(new ActionListener() {
                 @Override
@@ -711,9 +711,13 @@ public class LobbyScreen extends JFrame {
         message.add(resultLabel("일시정지", 28f, new Color(233, 242, 255)));
         message.add(resultLabel(isHost ? "모두의 게임과 시간이 멈췄어요"
                 : "방장이 게임을 일시정지했습니다", 16f, new Color(179, 202, 231)));
-        panel.add(message, BorderLayout.CENTER);
+        panel.add(message, BorderLayout.NORTH);
+        // 같은 채팅 패널을 옮겨 기록과 입력 내용을 복사하거나 다시 수신하지 않고 공유함
+        chatPanel.setPreferredSize(new Dimension(430, 250));
+        chatPanel.setBorder(BorderFactory.createTitledBorder("채팅"));
+        panel.add(chatPanel, BorderLayout.CENTER);
         if (isHost) {
-            JButton resume = new JButton("계속하기");
+            JButton resume = new JButton("게임 재개");
             resume.setFont(new Font("Malgun Gothic", Font.BOLD, 18));
             resume.setBackground(new Color(255, 209, 102));
             resume.setForeground(new Color(16, 37, 71));
@@ -750,6 +754,8 @@ public class LobbyScreen extends JFrame {
         pauseDialog = dialog;
         showGameShade();
         dialog.setVisible(true);
+        chatArea.setCaretPosition(chatArea.getDocument().getLength());
+        chatInput.requestFocusInWindow();
     }
 
     // 두 메뉴에 같은 배경 효과를 적용하며 서버의 게임 진행 상태는 변경하지 않음
@@ -769,6 +775,13 @@ public class LobbyScreen extends JFrame {
 
     private void closePauseDialog() {
         if (pauseDialog != null) {
+            // 재개 또는 로비 복귀 시 패널을 원래 위치로 돌려놓아 다음 정지에서도 그대로 사용함
+            screen.add(chatPanel);
+            chatPanel.setPreferredSize(null);
+            chatPanel.setBounds(373, 74, 324, 225);
+            chatPanel.setBorder(BorderFactory.createTitledBorder("로비 채팅"));
+            screen.revalidate();
+            screen.repaint();
             pauseDialog.dispose();
             pauseDialog = null;
         }
@@ -884,9 +897,13 @@ public class LobbyScreen extends JFrame {
         }
     }
 
+    private boolean canChat() {
+        return connected && !closing && (!gameStarted || paused);
+    }
+
     private void updateButtons() {
-        chatInput.setEnabled(connected && !closing && !gameStarted);
-        chatSendButton.setEnabled(connected && !closing && !gameStarted);
+        chatInput.setEnabled(canChat());
+        chatSendButton.setEnabled(canChat());
         // 방장만 조작 가능하며 기존 인원 및 준비 조건도 함께 충족해야 함
         resetButton.setEnabled(connected && !closing && isHost
                 && playerCount >= 2 && !gameStarted);

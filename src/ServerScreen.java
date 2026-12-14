@@ -278,8 +278,8 @@ public class ServerScreen extends JFrame {
     // 서버에서 검증한 채팅 메시지를 전체 참가자에게 전달함
     private void handleChat(ClientHandler user, String content) {
         synchronized (users) {
-            if (gameStarted) {
-                user.send("CHAT_SYSTEM|채팅은 로비에서만 사용할 수 있습니다.");
+            if (gameStarted && !paused) {
+                user.send("CHAT_SYSTEM|채팅은 로비 또는 일시정지 중에 사용할 수 있습니다.");
                 return;
             }
 
@@ -303,8 +303,8 @@ public class ServerScreen extends JFrame {
     // 참가자 목록에서 귓속말 대상을 찾아 개별 전송함
     private void handleWhisper(ClientHandler sender, String arguments) {
         synchronized (users) {
-            if (gameStarted) {
-                sender.send("CHAT_SYSTEM|귓속말은 로비에서만 사용할 수 있습니다.");
+            if (gameStarted && !paused) {
+                sender.send("CHAT_SYSTEM|귓속말은 로비 또는 일시정지 중에 사용할 수 있습니다.");
                 return;
             }
             if (arguments.contains("\n") || arguments.contains("\r")) {
