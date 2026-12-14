@@ -101,7 +101,6 @@ final class GameScreen extends JPanel {
 
         JPanel footer = new JPanel(new BorderLayout(12, 0));
         footer.setOpaque(false);
-        footer.add(status, BorderLayout.CENTER);
         footer.add(leave, BorderLayout.EAST);
         add(footer, BorderLayout.SOUTH);
 
@@ -152,6 +151,19 @@ final class GameScreen extends JPanel {
 
     void setObstacle(int index, double dx, double dy) {
         mapPanel.setObstacle(index, dx, dy);
+    }
+
+    // 서버가 보낸 플레이 시간으로 화면을 맞춘 뒤 재개 시점부터 다시 증가시킴
+    void setPaused(boolean paused, long elapsedMillis) {
+        elapsedTimer.stop();
+        elapsed.setText("시간 " + formatElapsed(elapsedMillis));
+        displayStartNanos = System.nanoTime() - elapsedMillis * 1_000_000;
+        if (paused) {
+            if (crashTimer != null) crashTimer.stop();
+        } else {
+            elapsedTimer.start();
+            if (showCrash && crashTimer != null) crashTimer.restart();
+        }
     }
 
     void stopTimer() {

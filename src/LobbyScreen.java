@@ -34,6 +34,7 @@ public class LobbyScreen extends JFrame {
     private final JFrame gameWindow;
     private JDialog resultDialog;
     private JDialog rankingDialog;
+    private JDialog pauseDialog;
 
     private final JLabel[] nickLabels = new JLabel[4];
     private final JLabel[] hostLabels = new JLabel[4];
@@ -61,6 +62,7 @@ public class LobbyScreen extends JFrame {
     private volatile boolean connected = true;
     private volatile boolean closing;
     private boolean gameStarted;
+    private boolean paused;
     private boolean isHost;
     private int playerCount;
 
@@ -131,7 +133,6 @@ public class LobbyScreen extends JFrame {
             tile.add(hostLabel);
             hostLabels[i] = hostLabel;
         }
-        screen.add(status);
         buildChatPanel();
 
         backButton.setFocusable(false);
@@ -171,6 +172,12 @@ public class LobbyScreen extends JFrame {
         KeyAdapter keyListener = new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {
+                if (!connected || !gameStarted || paused || closing) return;
+                // 기존 키 이벤트 처리에서 방장의 ESC 입력만 일시정지 요청으로 전송함
+                if (e.getKeyCode() == KeyEvent.VK_ESCAPE) {
+                    if (isHost) send("/pause_game");
+                    return;
+                }
                 char key = Character.toUpperCase(e.getKeyChar());
                 if ("WASD".indexOf(key) >= 0
                         && assignedKeys.indexOf(key) >= 0
@@ -435,6 +442,8 @@ public class LobbyScreen extends JFrame {
                 resultDialog = null;
                 previousResult.dispose();
             }
+            closePauseDialog();
+            paused = false;
             gameStarted = true;
             updateButtons();
             gameScreen.start(assignedKeys);
@@ -443,6 +452,28 @@ public class LobbyScreen extends JFrame {
                 gameWindow.setLocationRelativeTo(null);
                 setVisible(false);
                 gameWindow.setVisible(true);
+            }
+
+        } else if (gameStarted && (line.startsWith("GAME_STATE|PAUSED|")
+                || line.startsWith("GAME_STATE|RESUMED|"))) {
+            String[] parts = line.split("\\|", -1);
+            if (parts.length != 3) return;
+            try {
+                long elapsedMillis = Long.parseLong(parts[2]);
+                if (elapsedMillis < 0) return;
+                // 요청 시점이 아닌 서버의 확정 메시지를 받은 뒤 화면과 입력 상태 변경함
+                paused = parts[1].equals("PAUSED");
+                pressed.clear();
+                gameScreen.setPaused(paused, elapsedMillis);
+                updateButtons();
+                if (paused) {
+                    showPauseDialog();
+                } else {
+                    closePauseDialog();
+                    gameScreen.requestFocusInWindow();
+                }
+            } catch (NumberFormatException ignored) {
+                // 잘못된 시간 메시지는 무시함
             }
 
         } else if (line.equals("GAME_STATE|WAITING")) {
@@ -474,11 +505,9 @@ public class LobbyScreen extends JFrame {
         } else if (line.startsWith("INPUT|")) {
             String[] parts = line.split("\\|", -1);
 
-            if (gameStarted && parts[3].equals("DOWN")) {
+            if (parts.length >= 4 && gameStarted && parts[3].equals("DOWN")
+                    && parts[2].length() == 1) {
                 gameScreen.setDirection(parts[2].charAt(0));
-            }
-            if (parts.length >= 4) {
-                showStatus(parts[1] + " : " + parts[2] + " " + parts[3]);
             }
 
         } else if (gameStarted && line.startsWith("STAGE|")) {
@@ -558,6 +587,8 @@ public class LobbyScreen extends JFrame {
 
     // 연결은 유지하고 게임 창과 입력 상태를 정리한 뒤 로비로 복귀함
     private void returnToLobby() {
+        closePauseDialog();
+        paused = false;
         gameScreen.stopTimer();
         gameStarted = false;
         pressed.clear();
@@ -567,6 +598,69 @@ public class LobbyScreen extends JFrame {
             gameWindow.dispose();
             setVisible(true);
         }
+    }
+
+    // 모든 참가자에게 정지 안내를 띄우고 방장에게만 재개 버튼 표시함
+    private void showPauseDialog() {
+        if (pauseDialog != null) return;
+        JDialog dialog = new JDialog(gameWindow, "일시정지", false);
+        // 창을 닫아 개인 화면만 재개되는 상황 방지함
+        dialog.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+        dialog.setResizable(false);
+        JPanel panel = new JPanel(new BorderLayout(0, 24));
+        panel.setBackground(new Color(16, 37, 71));
+        panel.setBorder(BorderFactory.createCompoundBorder(
+                new LineBorder(new Color(142, 190, 246), 2),
+                new EmptyBorder(28, 36, 28, 36)));
+        JPanel message = new JPanel(new GridLayout(0, 1, 0, 12));
+        message.setOpaque(false);
+        message.add(resultLabel("일시정지", 28f, new Color(233, 242, 255)));
+        message.add(resultLabel(isHost ? "모두의 게임과 시간이 멈췄어요"
+                : "방장이 게임을 일시정지했습니다", 16f, new Color(179, 202, 231)));
+        panel.add(message, BorderLayout.CENTER);
+        if (isHost) {
+            JButton resume = new JButton("계속하기");
+            resume.setFont(new Font("Malgun Gothic", Font.BOLD, 18));
+            resume.setBackground(new Color(255, 209, 102));
+            resume.setForeground(new Color(16, 37, 71));
+            resume.addActionListener(new ActionListener() {
+                @Override
+                public void actionPerformed(ActionEvent e) {
+                    if (connected && !closing && gameStarted && paused && isHost) {
+                        send("/resume_game");
+                    }
+                }
+            });
+            panel.add(resume, BorderLayout.SOUTH);
+        } else {
+            panel.add(resultLabel("방장의 게임 재개를 기다려 주세요", 14f,
+                    new Color(179, 202, 231)), BorderLayout.SOUTH);
+        }
+        dialog.setContentPane(panel);
+        dialog.pack();
+        dialog.setLocationRelativeTo(gameWindow);
+        // 게임 창 위를 어둡게 덮고 마우스 입력 차단함. 통신 수신은 계속 유지함
+        JPanel shade = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                g.setColor(new Color(0, 0, 0, 140));
+                g.fillRect(0, 0, getWidth(), getHeight());
+            }
+        };
+        shade.setOpaque(false);
+        shade.addMouseListener(new MouseAdapter() { });
+        gameWindow.setGlassPane(shade);
+        shade.setVisible(true);
+        pauseDialog = dialog;
+        dialog.setVisible(true);
+    }
+
+    private void closePauseDialog() {
+        if (pauseDialog != null) {
+            pauseDialog.dispose();
+            pauseDialog = null;
+        }
+        gameWindow.getGlassPane().setVisible(false);
     }
 
     private void showRanking(String message) {
@@ -713,6 +807,7 @@ public class LobbyScreen extends JFrame {
         closing = true;
         connected = false;
         SwingUtilities.invokeLater(() -> {
+            closePauseDialog();
             gameScreen.stopTimer();
             rankingButton.setEnabled(false);
             if (rankingDialog != null) rankingDialog.dispose();
