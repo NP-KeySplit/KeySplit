@@ -1,3 +1,5 @@
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import javax.swing.text.JTextComponent;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -11,6 +13,11 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class LobbyScreen extends JFrame {
+    private static final Color LOBBY_WOOD = new Color(79, 43, 24);
+    private static final Color LOBBY_GOLD = new Color(193, 144, 62);
+    private static final Color LOBBY_TEAL = new Color(32, 103, 101);
+    private static final Color LOBBY_MUTED = new Color(143, 122, 92);
+
 
     private final String ip;
     private final int port;
@@ -38,15 +45,18 @@ public class LobbyScreen extends JFrame {
     private JDialog pauseDialog;
     private JDialog menuDialog;
 
+    private final ImageIcon crownIcon = loadLobbyIcon("crown.png", 18, 18);
+
     private final JLabel[] nickLabels = new JLabel[4];
-    private final JLabel[] hostLabels = new JLabel[4];
+    private final String[] playerNames = {"", "", "", ""};
+    private String hostNickname = "";
     private final JPanel[] tiles = new JPanel[4];
     private final JLabel[] avatars = new JLabel[4];
     private final JLabel[] keyLabels = new JLabel[4];
 
     private final JLabel status = new JLabel("서버에 연결됨");
     private final JLabel info = new JLabel();
-    private final JLabel heading = new JLabel("WASD | 대기방", SwingConstants.CENTER);
+    private final JLabel heading = new JLabel("모험 대기방", SwingConstants.CENTER);
 
     private final JButton backButton = new JButton("뒤로가기");
     private final JButton resetButton = new JButton("키 배정 리셋");
@@ -104,37 +114,37 @@ public class LobbyScreen extends JFrame {
         setContentPane(screen);
 
         info.setText("서버 IP: " + ip + "   PORT: " + port);
-        info.setForeground(new Color(10, 45, 95));
+        info.setForeground(LOBBY_WOOD);
         screen.add(info);
         screen.add(heading);
 
         // 참가자별 카드에 캐릭터, 담당 키, 닉네임 표시
         for (int i = 0; i < 4; i++) {
-            JPanel tile = new JPanel(null);
-            tile.setBackground(new Color(248, 251, 255));
-            tile.setBorder(new LineBorder(new Color(21, 68, 141), 2));
+            JPanel tile = createPlayerTile();
             tiles[i] = tile;
             screen.add(tile);
 
-            JLabel avatar = new JLabel("프로필", SwingConstants.CENTER);
+            JLabel avatar = new JLabel("+", SwingConstants.CENTER);
             avatar.setOpaque(false);
+            avatar.setForeground(LOBBY_MUTED);
             tile.add(avatar);
             avatars[i] = avatar;
 
             JLabel key = new JLabel("?", SwingConstants.CENTER);
-            key.setBorder(new LineBorder(Color.GRAY));
+            key.setOpaque(true);
+            key.setBackground(new Color(247, 229, 189));
+            key.setForeground(LOBBY_MUTED);
+            key.setBorder(BorderFactory.createCompoundBorder(
+                    new LineBorder(LOBBY_GOLD), new EmptyBorder(2, 2, 2, 2)));
             tile.add(key);
             keyLabels[i] = key;
 
-            JLabel nick = new JLabel("빈 자리", SwingConstants.CENTER);
+            JLabel nick = new JLabel("참가 대기 중", SwingConstants.CENTER);
+            nick.setForeground(LOBBY_MUTED);
             tile.add(nick);
             nickLabels[i] = nick;
 
-            // 닉네임은 담당 키를 찾는 데도 사용하므로 방장 표시는 별도 라벨로 분리함
-            JLabel hostLabel = new JLabel("", SwingConstants.CENTER);
-            hostLabel.setForeground(new Color(151, 92, 0));
-            tile.add(hostLabel);
-            hostLabels[i] = hostLabel;
+
         }
         buildChatPanel();
 
@@ -237,9 +247,10 @@ public class LobbyScreen extends JFrame {
         // 715x390 고정 위치
         info.setBounds(18, 18, 215, 31);
         info.setFont(new Font("Malgun Gothic", Font.BOLD, 12));
-        heading.setBounds(243, 10, 272, 41);
-        heading.setForeground(new Color(6, 49, 112));
-        heading.setFont(new Font("Malgun Gothic", Font.BOLD, 27));
+        heading.setBounds(253, 10, 235, 41);
+        heading.setIcon(loadLobbyIcon("title.png", 235, 41));
+        heading.setText("");
+        heading.getAccessibleContext().setAccessibleName("모험 대기방");
 
         for (int i = 0; i < 4; i++) {
             tiles[i].setBounds(18 + (i % 2) * 172, 74 + (i / 2) * 115, 161, 110);
@@ -247,15 +258,17 @@ public class LobbyScreen extends JFrame {
             avatars[i].setFont(new Font("Malgun Gothic", Font.PLAIN, 14));
             keyLabels[i].setBounds(88, 20, 61, 38);
             keyLabels[i].setFont(new Font("Dialog", Font.BOLD, 17));
-            hostLabels[i].setBounds(88, 58, 61, 18);
-            hostLabels[i].setFont(new Font("Malgun Gothic", Font.BOLD, 12));
             nickLabels[i].setBounds(8, 75, 145, 27);
-            nickLabels[i].setFont(new Font("Malgun Gothic", Font.PLAIN, 14));
+            nickLabels[i].setFont(new Font("Malgun Gothic", Font.BOLD, 14));
         }
 
         status.setBounds(18, 305, 679, 27);
         status.setFont(new Font("Malgun Gothic", Font.BOLD, 13));
-        status.setForeground(new Color(3, 42, 94));
+        status.setForeground(LOBBY_WOOD);
+        status.setOpaque(true);
+        status.setBackground(new Color(250, 238, 208));
+        status.setBorder(BorderFactory.createCompoundBorder(
+                new LineBorder(LOBBY_GOLD), new EmptyBorder(0, 8, 0, 8)));
         backButton.setBounds(18, 335, 158, 41);
         rankingButton.setBounds(186, 335, 177, 41);
         resetButton.setBounds(373, 335, 157, 41);
@@ -268,6 +281,8 @@ public class LobbyScreen extends JFrame {
         rankingButton.setIcon(new ImageIcon(getClass().getResource("/images/lobby/rank.png")));
 
         for (JButton b : new JButton[]{backButton, resetButton, startButton, rankingButton}) {
+            b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            b.setToolTipText(b.getText());
             b.setText("");
             b.setBorderPainted(false);
             b.setContentAreaFilled(false);
@@ -280,6 +295,70 @@ public class LobbyScreen extends JFrame {
         setLocationByPlatform(true);
         Music.play("lobby.wav");
         startReceiving();
+    }
+
+    private ImageIcon loadLobbyIcon(String filename, int maxWidth, int maxHeight) {
+        try {
+            BufferedImage image = ImageIO.read(getClass().getResource("/images/lobby/" + filename));
+            int left = image.getWidth(), top = image.getHeight(), right = -1, bottom = -1;
+            for (int y = 0; y < image.getHeight(); y++) {
+                for (int x = 0; x < image.getWidth(); x++) {
+                    if ((image.getRGB(x, y) >>> 24) > 32) {
+                        left = Math.min(left, x);
+                        top = Math.min(top, y);
+                        right = Math.max(right, x);
+                        bottom = Math.max(bottom, y);
+                    }
+                }
+            }
+            if (right >= left && bottom >= top) {
+                image = image.getSubimage(left, top, right - left + 1, bottom - top + 1);
+            }
+            double scale = Math.min((double) maxWidth / image.getWidth(), (double) maxHeight / image.getHeight());
+            return new ImageIcon(image.getScaledInstance(
+                    Math.max(1, (int) Math.round(image.getWidth() * scale)),
+                    Math.max(1, (int) Math.round(image.getHeight() * scale)), Image.SCALE_SMOOTH));
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot load lobby image: " + filename, e);
+        }
+    }
+
+    private void updatePlayerName(int index) {
+        String name = playerNames[index];
+        nickLabels[index].setText(name.isEmpty() ? "참가 대기 중" : name);
+        nickLabels[index].setIcon(!name.isEmpty() && name.equals(hostNickname) ? crownIcon : null);
+        nickLabels[index].setIconTextGap(4);
+        nickLabels[index].setToolTipText(name.isEmpty() ? null : name);
+    }
+
+    private JPanel createPlayerTile() {
+        JPanel tile = new JPanel(null) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D art = (Graphics2D) g.create();
+                art.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                boolean occupied = Boolean.TRUE.equals(getClientProperty("occupied"));
+                boolean self = Boolean.TRUE.equals(getClientProperty("self"));
+                art.setColor(LOBBY_WOOD);
+                art.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
+                art.setPaint(new GradientPaint(0, 0,
+                        occupied ? new Color(255, 247, 225) : new Color(241, 227, 200),
+                        0, getHeight(), occupied ? new Color(239, 215, 171) : new Color(229, 211, 179)));
+                art.fillRoundRect(3, 3, getWidth() - 6, getHeight() - 6, 9, 9);
+                art.setColor(self ? LOBBY_TEAL : LOBBY_GOLD);
+                art.setStroke(new BasicStroke(self ? 3f : 1f));
+                art.drawRoundRect(3, 3, getWidth() - 7, getHeight() - 7, 9, 9);
+                art.setStroke(new BasicStroke(1f));
+                art.setColor(LOBBY_GOLD);
+                art.drawLine(12, 75, getWidth() - 13, 75);
+                art.fillRect(7, 7, 4, 4);
+                art.fillRect(getWidth() - 11, 7, 4, 4);
+                art.dispose();
+            }
+        };
+        tile.setOpaque(false);
+        return tile;
     }
 
     private void buildChatPanel() {
@@ -408,12 +487,17 @@ public class LobbyScreen extends JFrame {
             int count = 0;
             for (int i = 0; i < 4; i++) {
                 String name = i + 1 < users.length ? users[i + 1] : "";
-                nickLabels[i].setText(name.isEmpty() ? "빈 자리" : name);
+                playerNames[i] = name;
+                updatePlayerName(i);
+                nickLabels[i].setForeground(name.isEmpty() ? LOBBY_MUTED : LOBBY_WOOD);
+                tiles[i].putClientProperty("occupied", !name.isEmpty());
+                tiles[i].putClientProperty("self", name.equals(nickname));
+                tiles[i].repaint();
 
                 // 접속한 참가자 카드에만 캐릭터 이미지 표시함
                 if (name.isEmpty()) {
                     avatars[i].setIcon(null);
-                    avatars[i].setText("프로필");
+                    avatars[i].setText("+");
                 } else {
                     avatars[i].setText("");
                     avatars[i].setIcon(lobbyBoogiIcon);
@@ -426,13 +510,9 @@ public class LobbyScreen extends JFrame {
 
         } else if (line.startsWith("HOST|")) {
             // 서버가 알려 준 방장만 표시하고 이전 방장의 표시는 함께 지움
-            String hostNickname = line.substring("HOST|".length());
+            hostNickname = line.substring("HOST|".length());
             isHost = nickname.equals(hostNickname);
-            for (int i = 0; i < hostLabels.length; i++) {
-                boolean isHostCard = !hostNickname.isEmpty()
-                        && nickLabels[i].getText().equals(hostNickname);
-                hostLabels[i].setText(isHostCard ? "방장" : "");
-            }
+            for (int i = 0; i < nickLabels.length; i++) updatePlayerName(i);
             // 방장 승계 메시지를 받으면 새 권한에 맞춰 버튼 상태도 즉시 갱신함
             updateButtons();
 
@@ -442,7 +522,11 @@ public class LobbyScreen extends JFrame {
             for (int i = 0; i < 4; i++) {
                 String value = i + 1 < keys.length ? keys[i + 1] : "";
                 keyLabels[i].setText(value.isEmpty() ? "?" : value);
-                if (nickLabels[i].getText().equals(nickname)) {
+                keyLabels[i].setBackground(value.isEmpty()
+                        ? new Color(247, 229, 189) : LOBBY_TEAL);
+                keyLabels[i].setForeground(value.isEmpty()
+                        ? LOBBY_MUTED : new Color(255, 246, 220));
+                if (playerNames[i].equals(nickname)) {
                     assignedKeys = value;
                 }
             }
