@@ -35,7 +35,7 @@ final class GameSession {
         this.ranking = ranking;
     }
 
-    // Access game state while holding the same lock as the server's user list.
+    // 서버 참가자 목록에 사용하는 잠금을 잡은 상태에서 게임 상태에 접근함
     boolean isStarted() { return gameStarted; }
     boolean isPaused() { return paused; }
 
@@ -117,7 +117,7 @@ final class GameSession {
         }
     }
 
-    // Called while holding the server user-list lock.
+    // 서버 참가자 목록의 잠금을 잡은 상태에서 호출함
     private long elapsedMillis() {
         long end = paused ? pauseStartNanos : System.nanoTime();
         return (end - gameStartNanos - totalPausedNanos) / 1_000_000;

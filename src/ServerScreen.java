@@ -484,7 +484,7 @@ public class ServerScreen extends JFrame {
         }
     }
 
-    // Stop the session loop and close server connections.
+    // 게임 진행을 멈추고 서버 연결을 닫음
     private void stopServer() {
         running = false;
         game.stop();
@@ -505,7 +505,7 @@ public class ServerScreen extends JFrame {
     }
 
     // 중복되지 않는 닉네임 생성
-    // users 목록을 synchronized한 상태에서 호출
+    // 참가자 목록의 잠금을 잡은 상태에서 호출함
     private String uniqueNickname(String requested) {
 
         String candidate = requested;
