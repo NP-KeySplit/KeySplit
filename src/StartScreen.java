@@ -139,10 +139,7 @@ public class StartScreen extends JFrame {
         fields.add(new JLabel("PORT"));
         fields.add(port);
 
-        int option = JOptionPane.showConfirmDialog(
-                this, fields, "호스트 서버 설정",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        if (option != JOptionPane.OK_OPTION) return;
+        if (!ConnectionDialog.showForm(this, "호스트 서버 설정", fields)) return;
 
         Integer number = validPort(port.getText());
         if (ip.getText().trim().isEmpty() || number == null) {
@@ -166,10 +163,7 @@ public class StartScreen extends JFrame {
         fields.add(new JLabel("PORT"));
         fields.add(port);
 
-        int option = JOptionPane.showConfirmDialog(
-                this, fields, "서버 참여",
-                JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-        if (option != JOptionPane.OK_OPTION) return;
+        if (!ConnectionDialog.showForm(this, "서버 참여", fields)) return;
 
         String nickname = name.getText().trim();
         String address = ip.getText().trim();
