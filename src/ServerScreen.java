@@ -353,8 +353,13 @@ public class ServerScreen extends JFrame {
     }
 
     // WASD 키 배정
-    private void assignKeys() {
+    private void assignKeys(ClientHandler requester) {
         synchronized (users) {
+            // 권한 확인과 실행을 같은 잠금 안에서 처리하여 방장 변경과 엇갈리는 상황 방지함
+            if (requester != host) {
+                requester.send("STATUS|방장만 키를 배정할 수 있습니다.");
+                return;
+            }
 
             ArrayList<ClientHandler> active = new ArrayList<>();
 
@@ -438,8 +443,13 @@ public class ServerScreen extends JFrame {
     }
 
     // 게임 시작
-    private void startGame() {
+    private void startGame(ClientHandler requester) {
         synchronized (users) {
+            // 화면의 버튼 상태와 별개로 서버에서도 요청자의 방장 권한 확인함
+            if (requester != host) {
+                requester.send("STATUS|방장만 게임을 시작할 수 있습니다.");
+                return;
+            }
 
             if (gameStarted) return;
 
@@ -792,10 +802,10 @@ public class ServerScreen extends JFrame {
                     if (msg.equals("/exit")) break;
 
                     if (msg.equals("/reset_keys")) {
-                        assignKeys();
+                        assignKeys(this);
 
                     } else if (msg.equals("/start_game")) {
-                        startGame();
+                        startGame(this);
 
                     } else if (msg.equals("/ranking")) {
                         synchronized (users) {

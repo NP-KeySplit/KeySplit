@@ -61,6 +61,7 @@ public class LobbyScreen extends JFrame {
     private volatile boolean connected = true;
     private volatile boolean closing;
     private boolean gameStarted;
+    private boolean isHost;
     private int playerCount;
 
     private Socket socket;
@@ -401,11 +402,14 @@ public class LobbyScreen extends JFrame {
         } else if (line.startsWith("HOST|")) {
             // 서버가 알려 준 방장만 표시하고 이전 방장의 표시는 함께 지움
             String hostNickname = line.substring("HOST|".length());
+            isHost = nickname.equals(hostNickname);
             for (int i = 0; i < hostLabels.length; i++) {
-                boolean isHost = !hostNickname.isEmpty()
+                boolean isHostCard = !hostNickname.isEmpty()
                         && nickLabels[i].getText().equals(hostNickname);
-                hostLabels[i].setText(isHost ? "방장" : "");
+                hostLabels[i].setText(isHostCard ? "방장" : "");
             }
+            // 방장 승계 메시지를 받으면 새 권한에 맞춰 버튼 상태도 즉시 갱신함
+            updateButtons();
 
         } else if (line.startsWith("KEYS|")) {
             String[] keys = line.split("\\|", -1);
@@ -676,9 +680,11 @@ public class LobbyScreen extends JFrame {
     private void updateButtons() {
         chatInput.setEnabled(connected && !closing && !gameStarted);
         chatSendButton.setEnabled(connected && !closing && !gameStarted);
-        resetButton.setEnabled(connected && playerCount >= 2 && !gameStarted);
+        // 방장만 조작 가능하며 기존 인원 및 준비 조건도 함께 충족해야 함
+        resetButton.setEnabled(connected && !closing && isHost
+                && playerCount >= 2 && !gameStarted);
         rankingButton.setEnabled(connected && !closing && !gameStarted);
-        startButton.setEnabled(connected && playerCount >= 2
+        startButton.setEnabled(connected && !closing && isHost && playerCount >= 2
                 && !assignedKeys.isEmpty() && !gameStarted);
     }
 
