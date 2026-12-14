@@ -131,8 +131,7 @@ public class LobbyScreen extends JFrame {
             avatars[i] = avatar;
 
             JLabel key = new JLabel("?", SwingConstants.CENTER);
-            key.setOpaque(true);
-            key.setBackground(new Color(247, 229, 189));
+            key.setOpaque(false);
             key.setForeground(LOBBY_MUTED);
             key.setBorder(BorderFactory.createCompoundBorder(
                     new LineBorder(LOBBY_GOLD), new EmptyBorder(2, 2, 2, 2)));
@@ -522,10 +521,8 @@ public class LobbyScreen extends JFrame {
             for (int i = 0; i < 4; i++) {
                 String value = i + 1 < keys.length ? keys[i + 1] : "";
                 keyLabels[i].setText(value.isEmpty() ? "?" : value);
-                keyLabels[i].setBackground(value.isEmpty()
-                        ? new Color(247, 229, 189) : LOBBY_TEAL);
                 keyLabels[i].setForeground(value.isEmpty()
-                        ? LOBBY_MUTED : new Color(255, 246, 220));
+                        ? LOBBY_MUTED : LOBBY_WOOD);
                 if (playerNames[i].equals(nickname)) {
                     assignedKeys = value;
                 }
@@ -822,41 +819,7 @@ public class LobbyScreen extends JFrame {
         gameStarted = false;
         pressed.clear();
 
-        JDialog dialog = new JDialog(gameWindow, "게임 클리어!", true);
-        dialog.setDefaultCloseOperation(WindowConstants.DISPOSE_ON_CLOSE);
-        dialog.setResizable(false);
-
-        JPanel panel = new JPanel();
-        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
-        panel.setBackground(new Color(16, 37, 71));
-        panel.setBorder(new EmptyBorder(24, 56, 26, 56));
-        panel.setPreferredSize(new Dimension(400, 420));
-
-        JLabel mascot = new JLabel(boogiIcon);
-        mascot.setAlignmentX(Component.CENTER_ALIGNMENT);
-        panel.add(mascot);
-        panel.add(resultLabel("게임 클리어!", 28f, new Color(233, 242, 255)));
-        panel.add(Box.createVerticalStrut(6));
-        panel.add(resultLabel(GameMap.LAST_STAGE + "개 스테이지 완료", 15f, new Color(179, 202, 231)));
-        panel.add(Box.createVerticalStrut(12));
-        panel.add(resultLabel("클리어 시간 " + GameScreen.formatElapsed(clearMillis),
-                19f, new Color(233, 242, 255)));
-        panel.add(Box.createVerticalStrut(18));
-        panel.add(resultLabel("팀 누적 데스", 15f, new Color(179, 202, 231)));
-        panel.add(resultLabel(finalDeaths + "회", 36f, new Color(255, 209, 102)));
-        panel.add(Box.createVerticalStrut(8));
-        panel.add(resultLabel(rank > 0 ? "이번 기록 " + rank + "위" : "랭킹 기록 없음",
-                16f, new Color(233, 242, 255)));
-        panel.add(Box.createVerticalStrut(18));
-
-        JButton back = new JButton("로비로 돌아가기");
-        back.setAlignmentX(Component.CENTER_ALIGNMENT);
-        back.addActionListener(e -> dialog.dispose());
-        panel.add(back);
-
-        dialog.setContentPane(panel);
-        dialog.getRootPane().setDefaultButton(back);
-        dialog.pack();
+        JDialog dialog = new ResultDialog(gameWindow, finalDeaths, clearMillis, rank);
         dialog.setLocationRelativeTo(gameWindow);
         resultDialog = dialog;
         gameScreen.stopTimer();
@@ -867,14 +830,6 @@ public class LobbyScreen extends JFrame {
                 returnToLobby();
             }
         }
-    }
-
-    private JLabel resultLabel(String text, float size, Color color) {
-        JLabel label = new JLabel(text);
-        label.setAlignmentX(Component.CENTER_ALIGNMENT);
-        label.setFont(label.getFont().deriveFont(Font.BOLD, size));
-        label.setForeground(color);
-        return label;
     }
 
     private void showStatus(String message) {

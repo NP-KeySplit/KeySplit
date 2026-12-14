@@ -77,8 +77,8 @@ final class ConnectionDialog extends JDialog {
             confirmed = true;
             dispose();
         });
-        buttons.add(cancel);
         buttons.add(confirm);
+        buttons.add(cancel);
         panel.add(buttons, BorderLayout.SOUTH);
         getRootPane().setDefaultButton(confirm);
         setContentPane(panel);
