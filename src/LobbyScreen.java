@@ -1,3 +1,4 @@
+import javax.swing.text.JTextComponent;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
@@ -305,11 +306,25 @@ public class LobbyScreen extends JFrame {
         inputPanel.add(chatSendButton, BorderLayout.EAST);
         bottom.add(inputPanel, BorderLayout.CENTER);
         chatPanel.add(bottom, BorderLayout.SOUTH);
+        styleChat(chatPanel);
 
         // 전송 버튼과 Enter 입력이 같은 채팅 전송 처리를 사용함
         ChatAction action = new ChatAction();
         chatSendButton.addActionListener(action);
         chatInput.addActionListener(action);
+    }
+
+    private void styleChat(Component component) {
+        Color background = new Color(250, 238, 208);
+        Color foreground = new Color(78, 43, 25);
+        component.setBackground(background);
+        component.setForeground(foreground);
+        if (component instanceof JTextComponent) {
+            ((JTextComponent) component).setCaretColor(foreground);
+        }
+        if (component instanceof Container) {
+            for (Component child : ((Container) component).getComponents()) styleChat(child);
+        }
     }
 
     private class ChatAction implements ActionListener {

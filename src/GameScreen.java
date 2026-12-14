@@ -35,7 +35,7 @@ final class GameScreen extends JPanel {
     private double crashX = -1;
     private double crashY = -1;
     private boolean showCrash = false;
-    private javax.swing.Timer crashTimer;
+    private Timer crashTimer;
 
     private Image obstacleImage;
 
@@ -251,7 +251,7 @@ final class GameScreen extends JPanel {
             crashTimer.stop();
         }
 
-        crashTimer = new javax.swing.Timer(300, new ActionListener() {
+        crashTimer = new Timer(300, new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
                 showCrash = false;

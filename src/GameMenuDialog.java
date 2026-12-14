@@ -9,30 +9,73 @@ import java.awt.event.*;
 
 // 창 구성만 담당하며 서버 요청과 게임 상태 변경은 전달받은 리스너에서 처리함
 final class GameMenuDialog extends JDialog {
-    private static final Color NAVY = new Color(16, 37, 71);
-    private static final Color TEXT = new Color(233, 242, 255);
-    private static final Color MUTED = new Color(179, 202, 231);
-    private final JPanel panel = new JPanel(new BorderLayout(0, 24));
+    private static final Color WOOD = new Color(79, 43, 24);
+    private static final Color GOLD = new Color(193, 144, 62);
+    private static final Color CREAM = new Color(250, 238, 208);
+    private static final Color TEXT = new Color(78, 43, 25);
+    private static final Color MUTED = new Color(126, 94, 61);
+    private final JPanel panel = new JPanel(new BorderLayout(0, 20)) {
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            Graphics2D art = (Graphics2D) g.create();
+            art.setColor(WOOD);
+            art.fillRect(0, 0, getWidth(), getHeight());
+            art.setColor(GOLD);
+            art.drawRect(5, 5, getWidth() - 11, getHeight() - 11);
+            art.setPaint(new GradientPaint(0, 14, new Color(255, 247, 225),
+                    0, getHeight(), new Color(235, 213, 169)));
+            art.fillRect(14, 14, getWidth() - 28, getHeight() - 28);
+            art.setColor(GOLD);
+            art.drawRect(13, 13, getWidth() - 27, getHeight() - 27);
+            for (int x : new int[]{3, getWidth() - 23}) {
+                for (int y : new int[]{3, getHeight() - 23}) {
+                    art.setColor(GOLD);
+                    art.fillRect(x, y, 20, 20);
+                    art.setColor(WOOD);
+                    art.fillRect(x + 5, y + 5, 10, 10);
+                    art.setColor(new Color(238, 192, 100));
+                    art.fillRect(x + 8, y + 8, 4, 4);
+                }
+            }
+            art.dispose();
+        }
+    };
     private JButton primaryButton;
 
     private GameMenuDialog(JFrame owner, String title, String description, JPanel chatPanel) {
         super(owner, title, false);
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         setResizable(false);
-        panel.setBackground(NAVY);
-        panel.setBorder(BorderFactory.createCompoundBorder(
-                new LineBorder(new Color(142, 190, 246), 2),
-                new EmptyBorder(28, 36, 28, 36)));
+        setUndecorated(true);
+        panel.setBackground(WOOD);
+        panel.setBorder(new EmptyBorder(34, 38, 32, 38));
         JPanel message = new JPanel(new GridLayout(0, 1, 0, 12));
         message.setOpaque(false);
-        message.add(label(title, 28f, TEXT));
+        JLabel heading = label(title, 28f, TEXT);
+        heading.setBorder(new EmptyBorder(0, 0, 8, 0));
+        message.add(heading);
+        MouseAdapter drag = new MouseAdapter() {
+            private Point anchor;
+            @Override public void mousePressed(MouseEvent e) { anchor = e.getPoint(); }
+            @Override public void mouseDragged(MouseEvent e) {
+                Point point = e.getLocationOnScreen();
+                setLocation(point.x - anchor.x, point.y - anchor.y);
+            }
+        };
+        panel.addMouseListener(drag);
+        panel.addMouseMotionListener(drag);
         message.add(label(description, 16f, MUTED));
         panel.add(message, chatPanel == null ? BorderLayout.CENTER : BorderLayout.NORTH);
         if (chatPanel != null) {
             // 전달받은 패널 자체를 배치하여 기존 채팅 기록과 입력 내용을 유지함
             chatPanel.setPreferredSize(new Dimension(430, 250));
-            chatPanel.setBorder(BorderFactory.createTitledBorder("채팅"));
-            panel.add(chatPanel, BorderLayout.CENTER);
+            JPanel chatFrame = new JPanel(new BorderLayout());
+            chatFrame.setOpaque(false);
+            chatFrame.setBorder(BorderFactory.createCompoundBorder(
+                    BorderFactory.createLineBorder(GOLD), new EmptyBorder(8, 8, 8, 8)));
+            chatFrame.add(chatPanel, BorderLayout.CENTER);
+            panel.add(chatFrame, BorderLayout.CENTER);
         }
         setContentPane(panel);
     }
@@ -136,7 +179,8 @@ final class GameMenuDialog extends JDialog {
     private static JLabel label(String text, float size, Color color) {
         JLabel label = new JLabel(text);
         label.setAlignmentX(Component.CENTER_ALIGNMENT);
-        label.setFont(label.getFont().deriveFont(Font.BOLD, size));
+        label.setFont(new Font("Malgun Gothic", Font.BOLD, (int) size));
+        label.setHorizontalAlignment(SwingConstants.CENTER);
         label.setForeground(color);
         return label;
     }

@@ -1,4 +1,5 @@
 
+import java.util.List;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
@@ -47,8 +48,8 @@ public class ServerScreen extends JFrame {
     private int deathCount;
     private long gameStartNanos;
     private int stage = 1;
-    private java.util.List<Point> remainingKeys = new ArrayList<>();
-    private java.util.List<Obstacle> obstacles = new ArrayList<>();
+    private List<Point> remainingKeys = new ArrayList<>();
+    private List<Obstacle> obstacles = new ArrayList<>();
 
 
 
