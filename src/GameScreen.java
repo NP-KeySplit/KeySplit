@@ -206,6 +206,8 @@ final class GameScreen extends JPanel {
         private static final Color WALL = new Color(55, 88, 131);
         private static final Color GOAL = new Color(47, 132, 106);
 
+        private static final double CAMERA_ZOOM = 2; // 화면 확대 배율
+
         private int currentStage = 1;
         private Image mapImage = loadMapImage(1);
         private List<Obstacle> obstacles = GameMap.createObstacles(1);
@@ -274,17 +276,40 @@ final class GameScreen extends JPanel {
         @Override
         protected void paintComponent(Graphics g) {
             super.paintComponent(g);
-            int tile = Math.min(getWidth() / GameMap.COLUMNS, getHeight() / GameMap.ROWS);
-            int left = (getWidth() - GameMap.COLUMNS * tile) / 2;
-            int top = (getHeight() - GameMap.ROWS * tile) / 2;
 
-            if (tile <= 0) {
+            int baseTile = Math.min(getWidth() / GameMap.COLUMNS, getHeight() / GameMap.ROWS);
+            if (baseTile <= 0) {
                 return;
             }
 
+            // 1. 기본 타일 크기에 확대 배율 적용
+            int tile = Math.max(1, (int) Math.round(baseTile * CAMERA_ZOOM));
+            int mapWidth = GameMap.COLUMNS * tile;
+            int mapHeight = GameMap.ROWS * tile;
+
+            // 2. 카메라 중심 대상 (충돌 이펙트 중이면 충돌 위치, 평소엔 캐릭터 위치)
+            double focusX = (showCrash && crashX >= 0) ? crashX : column;
+            double focusY = (showCrash && crashY >= 0) ? crashY : row;
+
+            // 3. 캐릭터가 화면 중앙에 오도록 계산 + 맵 바깥 빈 여백 방지
+            int left;
+            if (mapWidth > getWidth()) {
+                left = (getWidth() / 2) - (int) Math.round((focusX + 0.5) * tile);
+                left = Math.max(getWidth() - mapWidth, Math.min(0, left));
+            } else {
+                left = (getWidth() - mapWidth) / 2;
+            }
+
+            int top;
+            if (mapHeight > getHeight()) {
+                top = (getHeight() / 2) - (int) Math.round((focusY + 0.5) * tile);
+                top = Math.max(getHeight() - mapHeight, Math.min(0, top));
+            } else {
+                top = (getHeight() - mapHeight) / 2;
+            }
+
             if (mapImage != null) {
-                g.drawImage(mapImage, left, top,
-                        GameMap.COLUMNS * tile, GameMap.ROWS * tile, this);
+                g.drawImage(mapImage, left, top, mapWidth, mapHeight, this);
             } else {
                 for (int r = 0; r < GameMap.ROWS; r++) {
                     for (int c = 0; c < GameMap.COLUMNS; c++) {
