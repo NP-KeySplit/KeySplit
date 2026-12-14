@@ -10,7 +10,6 @@ import java.util.List;
 final class GameScreen extends JPanel {
     private static final Color NAVY = new Color(16, 37, 71);
     private static final Color TEXT = new Color(233, 242, 255);
-    private static final Color MUTED = new Color(179, 202, 231);
 
     private final JLabel keys = new JLabel();
     private final JLabel title = new JLabel();
@@ -43,7 +42,7 @@ final class GameScreen extends JPanel {
 
 
 
-    GameScreen(Image mascot, ActionListener leaveListener) {
+    GameScreen(Image mascot) {
         setLayout(new BorderLayout(0, 10));
         Dimension gameSize = new Dimension(1440, 810);
         if (!GraphicsEnvironment.isHeadless()) {
@@ -93,16 +92,6 @@ final class GameScreen extends JPanel {
         mapPanel = new MapPanel(mascot);
         updateKeyCount();
         add(mapPanel, BorderLayout.CENTER);
-
-        JButton leave = new JButton("나가기");
-        leave.setFocusable(false);
-        leave.addActionListener(leaveListener);
-        status.setForeground(MUTED);
-
-        JPanel footer = new JPanel(new BorderLayout(12, 0));
-        footer.setOpaque(false);
-        footer.add(leave, BorderLayout.EAST);
-        add(footer, BorderLayout.SOUTH);
 
         crashImage = new ImageIcon(GameScreen.class.getResource("/images/crash/crash.png")).getImage();
     }
