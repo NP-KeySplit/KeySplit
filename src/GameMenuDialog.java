@@ -13,6 +13,7 @@ final class GameMenuDialog extends JDialog {
     private static final Color MUTED = UiTheme.MUTED;
     private final JPanel panel = new ThemePanel(new BorderLayout(0, 20), true);
     private JButton primaryButton;
+    private final JLabel heading;
 
     private GameMenuDialog(JFrame owner, String title, String description, JPanel chatPanel) {
         super(owner, title, false);
@@ -23,7 +24,7 @@ final class GameMenuDialog extends JDialog {
         panel.setBorder(new EmptyBorder(34, 38, 32, 38));
         JPanel message = new JPanel(new GridLayout(0, 1, 0, 12));
         message.setOpaque(false);
-        JLabel heading = label(title, 28f, TEXT);
+        heading = label(title, 28f, TEXT);
         heading.setBorder(new EmptyBorder(0, 0, 8, 0));
         message.add(heading);
         MouseAdapter drag = new MouseAdapter() {
@@ -54,6 +55,10 @@ final class GameMenuDialog extends JDialog {
     static GameMenuDialog createMenu(JFrame owner, boolean isHost,
             ActionListener closeAction, ActionListener pauseAction, ActionListener leaveAction) {
         GameMenuDialog dialog = new GameMenuDialog(owner, "게임 메뉴", "게임은 계속 진행 중입니다", null);
+        dialog.heading.setText("");
+        dialog.heading.setIcon(ImageUtils.loadIcon(GameMenuDialog.class,
+                "/images/game/menu_title.png", 360, 70, "Cannot load menu title"));
+        dialog.heading.getAccessibleContext().setAccessibleName(dialog.getTitle());
         KeyAdapter menuKeys = new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {
@@ -91,6 +96,10 @@ final class GameMenuDialog extends JDialog {
             ActionListener resumeAction, ActionListener lobbyAction) {
         GameMenuDialog dialog = new GameMenuDialog(owner, "일시정지", isHost
                 ? "모두의 게임과 시간이 멈췄어요" : "방장이 게임을 일시정지했습니다", chatPanel);
+        dialog.heading.setText("");
+        dialog.heading.setIcon(ImageUtils.loadIcon(GameMenuDialog.class,
+                "/images/game/pause_title.png", 360, 70, "Cannot load pause title"));
+        dialog.heading.getAccessibleContext().setAccessibleName(dialog.getTitle());
         if (isHost) {
             JPanel buttons = new JPanel(new GridLayout(0, 1, 0, 10));
             buttons.setOpaque(false);
