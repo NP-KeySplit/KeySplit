@@ -28,6 +28,7 @@ public class StartScreen extends JFrame {
     private final JButton settings = new JButton("설정");
 
     private boolean connecting;
+    private boolean enteredLobby;
 
     public StartScreen() {
         setTitle("WASD - 시작 화면");
@@ -64,8 +65,7 @@ public class StartScreen extends JFrame {
         settings.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                JOptionPane.showMessageDialog(
-                        StartScreen.this, "설정은 이후에 구현합니다.");
+                new MusicSettingsDialog(StartScreen.this).setVisible(true);
             }
         });
 
@@ -98,6 +98,14 @@ public class StartScreen extends JFrame {
 
         pack();
         setLocationRelativeTo(null);
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosed(WindowEvent e) {
+                // 로비로 연결을 넘긴 경우에는 같은 음악을 유지하고 실제 종료 시에만 해제함
+                if (!enteredLobby) Music.stop();
+            }
+        });
+        Music.play("lobby.wav");
     }
 
     private void openHostDialog() {
@@ -203,6 +211,7 @@ public class StartScreen extends JFrame {
                                     input, output);
                             lobby.setLocationRelativeTo(StartScreen.this);
                             lobby.setVisible(true);
+                            enteredLobby = true;
                             dispose();
                         }
                     });
