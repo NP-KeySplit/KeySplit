@@ -1,4 +1,7 @@
 import javax.swing.*;
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import java.awt.*;
@@ -48,15 +51,15 @@ final class GameMenuDialog extends JDialog {
         dialog.addKeyListener(menuKeys);
         JPanel buttons = new JPanel(new GridLayout(0, 1, 0, 10));
         buttons.setOpaque(false);
-        JButton back = dialog.button("돌아가기", true, closeAction);
+        JButton back = dialog.button("돌아가기", "back.png", true, closeAction);
         back.addKeyListener(menuKeys);
         buttons.add(back);
         if (isHost) {
-            JButton pause = dialog.button("일시정지", false, pauseAction);
+            JButton pause = dialog.button("일시정지", "pause.png", false, pauseAction);
             pause.addKeyListener(menuKeys);
             buttons.add(pause);
         }
-        JButton leave = dialog.button("방 나가기", false, leaveAction);
+        JButton leave = dialog.button("방 나가기", "leave.png", false, leaveAction);
         leave.addKeyListener(menuKeys);
         buttons.add(leave);
         dialog.panel.add(buttons, BorderLayout.SOUTH);
@@ -75,10 +78,10 @@ final class GameMenuDialog extends JDialog {
         GameMenuDialog dialog = new GameMenuDialog(owner, "일시정지", isHost
                 ? "모두의 게임과 시간이 멈췄어요" : "방장이 게임을 일시정지했습니다", chatPanel);
         if (isHost) {
-            JPanel buttons = new JPanel(new GridLayout(1, 2, 12, 0));
+            JPanel buttons = new JPanel(new GridLayout(0, 1, 0, 10));
             buttons.setOpaque(false);
-            buttons.add(dialog.button("게임 재개", true, resumeAction));
-            buttons.add(dialog.button("로비로 돌아가기", false, lobbyAction));
+            buttons.add(dialog.button("게임 재개", "resume.png", true, resumeAction));
+            buttons.add(dialog.button("로비로 돌아가기", "back_to_lobby.png", false, lobbyAction));
             dialog.panel.add(buttons, BorderLayout.SOUTH);
         } else {
             dialog.panel.add(label("방장의 게임 재개를 기다려 주세요", 14f, MUTED), BorderLayout.SOUTH);
@@ -87,16 +90,47 @@ final class GameMenuDialog extends JDialog {
         return dialog;
     }
 
-    private JButton button(String text, boolean primary, ActionListener action) {
-        JButton button = new JButton(text);
-        button.setFont(new Font("Malgun Gothic", Font.BOLD, 18));
-        if (primary) {
-            button.setBackground(new Color(255, 209, 102));
-            button.setForeground(NAVY);
-            primaryButton = button;
-        }
+    private JButton button(String text, String imageName, boolean primary, ActionListener action) {
+        JButton button = new JButton();
+        button.setIcon(loadButtonIcon(imageName));
+        button.setPreferredSize(new Dimension(330, 60));
+        button.setBorderPainted(false);
+        button.setContentAreaFilled(false);
+        button.setOpaque(false);
+        button.setMargin(new Insets(2, 2, 2, 2));
+        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        button.setToolTipText(text);
+        button.getAccessibleContext().setAccessibleName(text);
+        if (primary) primaryButton = button;
         button.addActionListener(action);
         return button;
+    }
+
+    private static ImageIcon loadButtonIcon(String imageName) {
+        try {
+            BufferedImage image = ImageIO.read(GameMenuDialog.class.getResource("/images/game/" + imageName));
+            // Ignore transparent padding so every plaque has the same visible size.
+            int left = image.getWidth(), top = image.getHeight(), right = -1, bottom = -1;
+            for (int y = 0; y < image.getHeight(); y++) {
+                for (int x = 0; x < image.getWidth(); x++) {
+                    if ((image.getRGB(x, y) >>> 24) > 32) {
+                        left = Math.min(left, x);
+                        top = Math.min(top, y);
+                        right = Math.max(right, x);
+                        bottom = Math.max(bottom, y);
+                    }
+                }
+            }
+            if (right >= left && bottom >= top) {
+                image = image.getSubimage(left, top, right - left + 1, bottom - top + 1);
+            }
+            double scale = Math.min(326.0 / image.getWidth(), 56.0 / image.getHeight());
+            return new ImageIcon(image.getScaledInstance(
+                    Math.max(1, (int) Math.round(image.getWidth() * scale)),
+                    Math.max(1, (int) Math.round(image.getHeight() * scale)), Image.SCALE_SMOOTH));
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot load menu button: " + imageName, e);
+        }
     }
 
     private static JLabel label(String text, float size, Color color) {
