@@ -12,6 +12,7 @@ abstract class Obstacle {
 
     abstract double getPointY(int index);
 
+    // 장애물의 각 점과 캐릭터의 가로·세로 거리가 모두 임계값 이내인지 검사함
     boolean isHit(CharacterPoint player) {
         int count = getPointCount();
         for (int i = 0; i < count; i++) {

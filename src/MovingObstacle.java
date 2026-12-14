@@ -17,6 +17,7 @@ class MovingObstacle extends Obstacle {
     @Override
     void update() {
         phase += speed;
+        // 사인값에 이동 범위를 곱해 기준 위치를 중심으로 왕복 이동함
         double wave = Math.sin(phase);
         dx = wave * rangeX;
         dy = wave * rangeY;

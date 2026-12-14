@@ -10,7 +10,6 @@ import java.util.List;
 final class GameScreen extends JPanel {
     private static final Color NAVY = new Color(16, 37, 71);
     private static final Color TEXT = new Color(233, 242, 255);
-    private static final Color MUTED = new Color(179, 202, 231);
 
     private final JLabel keys = new JLabel();
     private final JLabel title = new JLabel();
@@ -21,6 +20,7 @@ final class GameScreen extends JPanel {
     private final JLabel elapsed = new JLabel("시간 " + formatElapsed(0));
     private final JLabel status = new JLabel();
     private final MapPanel mapPanel;
+    // 화면 표시용 시간이며 최종 클리어 기록은 서버에서 계산함
     private final Timer elapsedTimer = new Timer(100, new ActionListener() {
         @Override
         public void actionPerformed(ActionEvent e) {
@@ -42,7 +42,7 @@ final class GameScreen extends JPanel {
 
 
 
-    GameScreen(Image mascot, ActionListener leaveListener) {
+    GameScreen(Image mascot) {
         setLayout(new BorderLayout(0, 10));
         Dimension gameSize = new Dimension(1440, 810);
         if (!GraphicsEnvironment.isHeadless()) {
@@ -93,17 +93,6 @@ final class GameScreen extends JPanel {
         updateKeyCount();
         add(mapPanel, BorderLayout.CENTER);
 
-        JButton leave = new JButton("나가기");
-        leave.setFocusable(false);
-        leave.addActionListener(leaveListener);
-        status.setForeground(MUTED);
-
-        JPanel footer = new JPanel(new BorderLayout(12, 0));
-        footer.setOpaque(false);
-        footer.add(status, BorderLayout.CENTER);
-        footer.add(leave, BorderLayout.EAST);
-        add(footer, BorderLayout.SOUTH);
-
         crashImage = new ImageIcon(GameScreen.class.getResource("/images/crash/crash.png")).getImage();
     }
 
@@ -153,6 +142,19 @@ final class GameScreen extends JPanel {
         mapPanel.setObstacle(index, dx, dy);
     }
 
+    // 서버가 보낸 플레이 시간으로 화면을 맞춘 뒤 재개 시점부터 다시 증가시킴
+    void setPaused(boolean paused, long elapsedMillis) {
+        elapsedTimer.stop();
+        elapsed.setText("시간 " + formatElapsed(elapsedMillis));
+        displayStartNanos = System.nanoTime() - elapsedMillis * 1_000_000;
+        if (paused) {
+            if (crashTimer != null) crashTimer.stop();
+        } else {
+            elapsedTimer.start();
+            if (showCrash && crashTimer != null) crashTimer.restart();
+        }
+    }
+
     void stopTimer() {
         elapsedTimer.stop();
     }
@@ -171,6 +173,7 @@ final class GameScreen extends JPanel {
         status.setText(message);
     }
 
+    // 사망 시 열쇠 표시를 초기화하고 충돌 위치에 300ms 동안 효과 표시함
     public void showCrash(double x, double y) {
         mapPanel.remainingKeys = GameMap.createKeys(mapPanel.currentStage);
         updateKeyCount();
@@ -257,7 +260,7 @@ final class GameScreen extends JPanel {
             this.currentMascot = mascotDown;
             setOpaque(false);
             try {
-                // 파이어볼 이미지 경로를 정확히 지정하세요.
+                // 장애물 표시용 파이어볼 이미지 불러옴
                 obstacleImage = new ImageIcon(GameScreen.class.getResource("/images/game/obstacle.png")).getImage();
             } catch (Exception e) {
                 e.printStackTrace();
@@ -332,7 +335,7 @@ final class GameScreen extends JPanel {
                 for (int i = 0; i < obs.getPointCount(); i++) {
                     int bx = left + (int) Math.round(obs.getPointX(i) * tile) + offset;
                     int by = top + (int) Math.round(obs.getPointY(i) * tile) + offset;
-                    // fillOval 대신 이미지 그리기 사용
+                    // 장애물 위치에 파이어볼 이미지 표시함
                     g.drawImage(obstacleImage, bx, by, ballSize, ballSize, this);
                 }
             }
