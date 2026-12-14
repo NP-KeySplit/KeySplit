@@ -31,12 +31,14 @@ public class ServerScreen extends JFrame {
 
     private volatile boolean running;
     private boolean gameStarted;
+    // 닉네임 대신 접속 객체로 방장 구분. 퇴장 시 해당 객체를 기준으로 권한 승계함
+    private ClientHandler host;
     private ServerSocket serverSocket;
 
     // 이동 스레드 필드
     private Thread movementThread;
-    private volatile boolean moving = false;      // 이동 스레드 온/오프 변수
-    private volatile char currentDirection = ' '; // 현재 이동 방향 ('W', 'A', 'S', 'D', 또는 정지 '\0')
+    private volatile boolean moving = false;      // 캐릭터의 연속 이동 여부. 스레드 자체의 실행 여부와는 별개임
+    private volatile char currentDirection = ' '; // 현재 이동 방향. 공백이면 방향이 지정되지 않은 상태임
 
     private CharacterPoint position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
     private int deathCount;
@@ -253,6 +255,8 @@ public class ServerScreen extends JFrame {
                 if (u.loggedIn) {
                     u.send(list.toString());
                     u.send(keys.toString());
+                    // 클라이언트가 방장 표시 위치를 찾을 수 있도록 참가자 목록을 먼저 전송함
+                    u.send("HOST|" + (host == null ? "" : host.nickname));
                 }
             }
         }
@@ -268,7 +272,7 @@ public class ServerScreen extends JFrame {
         }
     }
 
-    // 강의의 WriteAll처럼 기존 사용자별 스레드에서 전체 사용자에게 전달한다.
+    // 서버에서 검증한 채팅 메시지를 전체 참가자에게 전달함
     private void handleChat(ClientHandler user, String content) {
         synchronized (users) {
             if (gameStarted) {
@@ -276,7 +280,7 @@ public class ServerScreen extends JFrame {
                 return;
             }
 
-            // 명령어 뒤의 내용 전체를 사용하여 본문에 포함된 |도 유지한다.
+            // 명령어 뒤의 내용 전체를 사용하여 본문에 포함된 |도 유지함
             if (content.contains("\n") || content.contains("\r")) {
                 user.send("CHAT_SYSTEM|채팅은 한 줄로 입력해 주세요.");
                 return;
@@ -293,7 +297,7 @@ public class ServerScreen extends JFrame {
         }
     }
 
-    // 강의의 /to 처리처럼 Vector에서 대상을 찾아 개별 send로 전달한다.
+    // 참가자 목록에서 귓속말 대상을 찾아 개별 전송함
     private void handleWhisper(ClientHandler sender, String arguments) {
         synchronized (users) {
             if (gameStarted) {
@@ -311,7 +315,7 @@ public class ServerScreen extends JFrame {
             }
 
             ClientHandler target = null;
-            // 기존에 허용된 공백 포함 닉네임도 지원한다. 겹치면 가장 긴 이름을 선택한다.
+            // 공백이 포함된 닉네임도 지원함. 여러 이름이 일치하면 가장 긴 이름을 선택함
             for (int i = 0; i < users.size(); i++) {
                 ClientHandler candidate = users.get(i);
                 if (candidate.loggedIn
@@ -393,6 +397,7 @@ public class ServerScreen extends JFrame {
 
             String newAssignment;
 
+            // 이전 배정과 완전히 같은 결과가 나오면 다시 섞음
             do {
                 Collections.shuffle(allKeys);
 
@@ -516,7 +521,7 @@ public class ServerScreen extends JFrame {
         movementThread = new Thread(() -> {
             while (running) {
                 try {
-                    Thread.sleep(4); // 150ms마다 체크 및 이동
+                    Thread.sleep(4); // 반복마다 4ms 대기 후 장애물과 캐릭터 상태 갱신함
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     break;
@@ -549,6 +554,7 @@ public class ServerScreen extends JFrame {
         movementThread.start();
     }
 
+    // 사망 처리를 모아 위치, 열쇠, 이동 상태와 전체 참가자 표시를 함께 갱신함
     private void handleDeath(double crashX, double crashY, String logMsg) {
         position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
         remainingKeys = GameMap.createKeys(stage);
@@ -575,6 +581,7 @@ public class ServerScreen extends JFrame {
                 return;
             }
 
+            // 실수 좌표를 가장 가까운 타일로 변환하여 열쇠 획득 여부 확인함
             Point tile = new Point((int) (position.x + 0.5), (int) (position.y + 0.5));
             if (remainingKeys.remove(tile)) {
                 append("[열쇠 획득] " + stage + "단계 | 남은 열쇠 " + remainingKeys.size() + "개");
@@ -582,6 +589,7 @@ public class ServerScreen extends JFrame {
             }
 
             if (GameMap.isGoal(stage, position)) {
+                // 도착점에 있어도 현재 스테이지의 열쇠를 모두 모아야 통과 가능함
                 if (!remainingKeys.isEmpty()) {
                     if (!GameMap.isGoal(stage, previous)) {
                         broadcast("STATUS|열쇠를 모두 모아야 통과할 수 있습니다. 남은 열쇠 " + remainingKeys.size() + "개");
@@ -592,6 +600,7 @@ public class ServerScreen extends JFrame {
                 moving = false;
                 currentDirection = ' ';
                 if (stage == GameMap.LAST_STAGE) {
+                    // 마지막 스테이지에서만 전체 플레이 시간을 계산하고 랭킹 저장함
                     long clearMillis = (System.nanoTime() - gameStartNanos) / 1_000_000;
                     gameStarted = false;
                     broadcastPosition();
@@ -626,7 +635,7 @@ public class ServerScreen extends JFrame {
         moving = false;
         currentDirection = ' ';
 
-        // 서버종료시 이동스레드 깨워서 예외처리로 스레드 종료시키기용
+        // 대기 중인 이동 스레드에 인터럽트를 보내 반복 종료함
         if (movementThread != null) {
             movementThread.interrupt();
         }
@@ -745,6 +754,8 @@ public class ServerScreen extends JFrame {
                     // 서버가 실제 사용할 닉네임 결정
                     nickname = uniqueNickname(want);
                     loggedIn = true;
+                    // 접속과 닉네임 검증이 완료된 첫 참가자를 방장으로 지정함
+                    if (host == null) host = this;
 
                     // 시작 화면에 접속 성공 메시지를 먼저 보냄
                     send("LOGIN_OK|" + nickname);
@@ -825,12 +836,23 @@ public class ServerScreen extends JFrame {
 
                 synchronized (users) {
                     users.remove(this);
+                    // 방장이 나간 경우에만 접속 순서상 첫 번째 입장 완료자에게 권한 승계함
+                    if (host == this) {
+                        host = null;
+                        for (ClientHandler user : users) {
+                            if (user.loggedIn) {
+                                host = user;
+                                break;
+                            }
+                        }
+                    }
 
                     if (loggedIn) {
                         if (running) {
                             broadcast("CHAT_SYSTEM|" + nickname + "님이 퇴장했습니다.");
                         }
                         append("[퇴장] " + nickname);
+                        // 참가자 변경 시 기존 키 배정을 비우고 진행 중인 게임을 대기 상태로 전환함
                         resetKeys();
                         gameStarted = false;
                         moving = false;          // 이동 스레드 정지

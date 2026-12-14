@@ -81,7 +81,7 @@ public class StartScreen extends JFrame {
         exit.setBounds(215, 278, 285, 49);
         settings.setBounds(640, 11, 65, 30);
 
-        // 이미지는 글자가 포함된 버튼 PNG이다.
+        // 버튼 PNG에 글자가 포함되어 있어 별도 텍스트를 표시하지 않음
         host.setIcon(new ImageIcon(getClass().getResource("/images/start/host.png")));
         join.setIcon(new ImageIcon(getClass().getResource("/images/start/join.png")));
         exit.setIcon(new ImageIcon(getClass().getResource("/images/start/exit.png")));
@@ -159,6 +159,7 @@ public class StartScreen extends JFrame {
         connecting = true;
         join.setEnabled(false);
 
+        // 연결 및 로그인 응답 대기 중에도 화면이 멈추지 않도록 별도 스레드 사용함
         new Thread(new Runnable() {
             @Override
             public void run() {
@@ -184,6 +185,7 @@ public class StartScreen extends JFrame {
                     if (confirmedName.isEmpty()) {
                         throw new IOException("닉네임 확인에 실패했습니다.");
                     }
+                    // 로그인 응답 제한 시간을 해제하여 입장 후에는 수신 대기를 계속 유지함
                     socket.setSoTimeout(0);
                     Socket connectedSocket = socket;
 
@@ -219,6 +221,7 @@ public class StartScreen extends JFrame {
                         }
                     });
                 } finally {
+                    // 로비에 인계하지 못한 연결만 닫아 실패 시 소켓이 남는 현상 방지함
                     if (!handedOver && socket != null) {
                         try { socket.close(); } catch (IOException ignored) { }
                     }

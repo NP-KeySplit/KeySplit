@@ -8,7 +8,7 @@ final class GameMap {
     static final int LAST_STAGE = 5;
 
     static final double MARGIN = 0.25; //  캐릭터 히트박스 작게 조정
-    // #은 벽, .은 바닥, G는 도착점이다.
+    // #은 벽, .은 바닥, G는 도착점, K는 열쇠 위치를 나타냄
     private static final String[][] STAGES = {
             // Stage 1
             {
@@ -114,6 +114,7 @@ final class GameMap {
         return tileAt(stage, column, row) == 'G';
     }
 
+    // 맵의 K 위치를 새 목록으로 만들어 시작 및 사망 시 열쇠 상태 초기화함
     static List<Point> createKeys(int stage) {
         List<Point> keys = new ArrayList<>();
         for (int row = 0; row < ROWS; row++) {
@@ -156,6 +157,7 @@ final class GameMap {
         return new CharacterPoint(nextX, nextY);
     }
 
+    // 여백을 적용한 충돌 영역의 네 모서리로 벽과 맵 경계 검사함
     private static boolean isBlocked(int stage, double x, double y) {
         double left = x + MARGIN;
         double right = x + 1.0 - MARGIN;

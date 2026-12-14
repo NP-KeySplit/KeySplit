@@ -36,6 +36,7 @@ public class LobbyScreen extends JFrame {
     private JDialog rankingDialog;
 
     private final JLabel[] nickLabels = new JLabel[4];
+    private final JLabel[] hostLabels = new JLabel[4];
     private final JPanel[] tiles = new JPanel[4];
     private final JLabel[] avatars = new JLabel[4];
     private final JLabel[] keyLabels = new JLabel[4];
@@ -49,7 +50,7 @@ public class LobbyScreen extends JFrame {
     private final JButton startButton = new JButton("게임 시작");
     private final JButton rankingButton = new JButton("랭킹");
 
-    // 강의 JavaChatClientView와 같은 채팅 출력 영역, 입력칸, 전송 버튼.
+    // 로비 채팅의 출력 영역, 입력칸, 전송 버튼 구성
     private final JTextArea chatArea = new JTextArea();
     private final JTextField chatInput = new JTextField();
     private final JButton chatSendButton = new JButton("전송");
@@ -67,7 +68,7 @@ public class LobbyScreen extends JFrame {
     private DataOutputStream output;
     private String assignedKeys = "";
 
-    // 시작 화면이 확인한 닉네임과 기존 연결을 그대로 받는다.
+    // 시작 화면에서 확인한 닉네임과 연결된 소켓을 전달받음
     public LobbyScreen(String ip, int port, String nickname,
                        Socket socket, DataInputStream input, DataOutputStream output) {
         this.ip = ip;
@@ -101,7 +102,7 @@ public class LobbyScreen extends JFrame {
         screen.add(info);
         screen.add(heading);
 
-        // 기존 플레이어 카드의 좌표와 네트워크 표시 구조 유지
+        // 참가자별 카드에 캐릭터, 담당 키, 닉네임 표시
         for (int i = 0; i < 4; i++) {
             JPanel tile = new JPanel(null);
             tile.setBackground(new Color(248, 251, 255));
@@ -122,6 +123,12 @@ public class LobbyScreen extends JFrame {
             JLabel nick = new JLabel("빈 자리", SwingConstants.CENTER);
             tile.add(nick);
             nickLabels[i] = nick;
+
+            // 닉네임은 담당 키를 찾는 데도 사용하므로 방장 표시는 별도 라벨로 분리함
+            JLabel hostLabel = new JLabel("", SwingConstants.CENTER);
+            hostLabel.setForeground(new Color(151, 92, 0));
+            tile.add(hostLabel);
+            hostLabels[i] = hostLabel;
         }
         screen.add(status);
         buildChatPanel();
@@ -159,6 +166,7 @@ public class LobbyScreen extends JFrame {
         });
         screen.add(rankingButton);
 
+        // 누른 키를 집합으로 관리하여 키를 길게 누를 때 반복 전송 방지함
         KeyAdapter keyListener = new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {
@@ -181,6 +189,7 @@ public class LobbyScreen extends JFrame {
         screen.addKeyListener(keyListener);
         gameScreen.addKeyListener(keyListener);
 
+        // 포커스를 잃으면 키 해제를 전송하고 눌림 상태 초기화함
         FocusAdapter focusListener = new FocusAdapter() {
             @Override
             public void focusLost(FocusEvent e) {
@@ -226,6 +235,8 @@ public class LobbyScreen extends JFrame {
             avatars[i].setFont(new Font("Malgun Gothic", Font.PLAIN, 14));
             keyLabels[i].setBounds(88, 20, 61, 38);
             keyLabels[i].setFont(new Font("Dialog", Font.BOLD, 17));
+            hostLabels[i].setBounds(88, 58, 61, 18);
+            hostLabels[i].setFont(new Font("Malgun Gothic", Font.BOLD, 12));
             nickLabels[i].setBounds(8, 75, 145, 27);
             nickLabels[i].setFont(new Font("Malgun Gothic", Font.PLAIN, 14));
         }
@@ -284,7 +295,7 @@ public class LobbyScreen extends JFrame {
         bottom.add(inputPanel, BorderLayout.CENTER);
         chatPanel.add(bottom, BorderLayout.SOUTH);
 
-        // 강의의 Myaction처럼 버튼과 Enter에 같은 이벤트 처리 객체를 연결한다.
+        // 전송 버튼과 Enter 입력이 같은 채팅 전송 처리를 사용함
         ChatAction action = new ChatAction();
         chatSendButton.addActionListener(action);
         chatInput.addActionListener(action);
@@ -303,7 +314,7 @@ public class LobbyScreen extends JFrame {
             if (text.isEmpty()) return;
 
             if (text.equals("/to") || text.startsWith("/to ")) {
-                // 강의의 /to 명령을 서버에서 해석한다. 본문 길이도 서버에서 검사한다.
+                // 귓속말 대상과 본문 길이는 서버에서 검사함
                 send(text);
             } else {
                 if (text.length() > 200) {
@@ -312,19 +323,19 @@ public class LobbyScreen extends JFrame {
                 }
                 send("/chat " + text);
             }
-            // 내 메시지도 서버에서 돌아왔을 때만 출력하여 중복 표시를 막는다.
+            // 내 메시지도 서버에서 수신했을 때만 출력하여 중복 표시 방지함
             if (connected && !closing) chatInput.setText("");
             chatInput.requestFocusInWindow();
         }
     }
 
-    // 수신 처리는 EDT에서 호출된다. 강의의 AppendText와 동일하게 마지막으로 스크롤한다.
+    // 화면 갱신 스레드에서 채팅을 출력하고 마지막 메시지로 스크롤함
     private void appendChat(String message) {
         chatArea.append(message + "\n");
         chatArea.setCaretPosition(chatArea.getDocument().getLength());
     }
 
-    // 수신 스레드는 기존 소켓에서 읽고, 화면 변경은 Swing 이벤트 스레드에 맡긴다.
+    // 메시지 수신은 별도 스레드에서 처리하고 화면 변경은 Swing 이벤트 스레드에 맡김
     private void startReceiving() {
         new Thread(new Runnable() {
             @Override
@@ -373,7 +384,7 @@ public class LobbyScreen extends JFrame {
                 String name = i + 1 < users.length ? users[i + 1] : "";
                 nickLabels[i].setText(name.isEmpty() ? "빈 자리" : name);
 
-                // 접속한 플레이어에게만 사용자가 보내준 상상부기 이미지를 표시
+                // 접속한 참가자 카드에만 캐릭터 이미지 표시함
                 if (name.isEmpty()) {
                     avatars[i].setIcon(null);
                     avatars[i].setText("프로필");
@@ -386,6 +397,15 @@ public class LobbyScreen extends JFrame {
             playerCount = count;
             updateButtons();
             status.setText("접속: " + count + "/4 | 키 배정 후 게임 시작 가능");
+
+        } else if (line.startsWith("HOST|")) {
+            // 서버가 알려 준 방장만 표시하고 이전 방장의 표시는 함께 지움
+            String hostNickname = line.substring("HOST|".length());
+            for (int i = 0; i < hostLabels.length; i++) {
+                boolean isHost = !hostNickname.isEmpty()
+                        && nickLabels[i].getText().equals(hostNickname);
+                hostLabels[i].setText(isHost ? "방장" : "");
+            }
 
         } else if (line.startsWith("KEYS|")) {
             String[] keys = line.split("\\|", -1);
@@ -438,7 +458,7 @@ public class LobbyScreen extends JFrame {
                     showGameResult(finalDeaths, clearMillis, rank);
                 }
             } catch (NumberFormatException ignored) {
-                // 잘못된 결과 메시지는 무시한다.
+                // 잘못된 결과 메시지는 무시함
             }
 
         } else if (line.equals("RANKING") || line.startsWith("RANKING\n")) {
@@ -464,7 +484,7 @@ public class LobbyScreen extends JFrame {
                     gameScreen.setStage(stage);
                 }
             } catch (NumberFormatException ignored) {
-                // 잘못된 스테이지 번호를 받으면 기존 표시를 유지한다.
+                // 잘못된 스테이지 번호를 받으면 기존 표시 유지함
             }
 
         } else if (gameStarted && line.startsWith("KEY_COLLECTED|")) {
@@ -473,7 +493,7 @@ public class LobbyScreen extends JFrame {
                 try {
                     gameScreen.collectKey(Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
                 } catch (NumberFormatException ignored) {
-                    // 잘못된 열쇠 좌표는 무시한다.
+                    // 잘못된 열쇠 좌표는 무시함
                 }
             }
 
@@ -488,7 +508,7 @@ public class LobbyScreen extends JFrame {
                         gameScreen.setPosition(column, row);
                     }
                 } catch (NumberFormatException ignored) {
-                    // 잘못된 좌표는 무시하고 기존 위치를 유지한다.
+                    // 잘못된 좌표는 무시하고 기존 위치 유지함
                 }
             }
 
@@ -499,7 +519,7 @@ public class LobbyScreen extends JFrame {
                     gameScreen.setDeathCount(deathCount);
                 }
             } catch (NumberFormatException ignored) {
-                // 잘못된 데스 수를 받으면 기존 표시를 유지한다.
+                // 잘못된 데스 수를 받으면 기존 표시 유지함
             }
 
         } else if (gameStarted && line.startsWith("COLLISION|")) {
@@ -529,9 +549,10 @@ public class LobbyScreen extends JFrame {
             resetButton.setEnabled(false);
             startButton.setEnabled(false);
         }
-        // 수신할 때마다 포커스를 이동하면 채팅 타이핑이 끊기므로 이동하지 않는다.
+        // 메시지 수신 시 포커스를 옮기지 않아 채팅 입력이 끊기는 현상 방지함
     }
 
+    // 연결은 유지하고 게임 창과 입력 상태를 정리한 뒤 로비로 복귀함
     private void returnToLobby() {
         gameScreen.stopTimer();
         gameStarted = false;
@@ -565,7 +586,7 @@ public class LobbyScreen extends JFrame {
                 model.addRow(new Object[]{fields[0], fields[3],
                         GameScreen.formatElapsed(Long.parseLong(fields[1])), fields[2]});
             } catch (NumberFormatException ignored) {
-                // Skip a malformed row.
+                // 형식이 잘못된 랭킹 행은 건너뜀
             }
         }
 
@@ -661,6 +682,7 @@ public class LobbyScreen extends JFrame {
                 && !assignedKeys.isEmpty() && !gameStarted);
     }
 
+    // 여러 호출의 메시지가 섞이지 않도록 소켓 출력을 같은 잠금으로 보호함
     private void send(String msg) {
         if (!connected || output == null) return;
         synchronized (writeLock) {

@@ -17,6 +17,7 @@ final class RankingStore {
         this.file = file;
     }
 
+    // 새 기록을 파일에 추가하고 전체 기록 중 이번 기록의 순위를 반환함
     int save(long millis, int deaths, List<String> players) throws IOException {
         List<Entry> entries = load();
         Entry result = new Entry(millis, deaths, players);
@@ -44,6 +45,7 @@ final class RankingStore {
         try (BufferedReader reader = new BufferedReader(new FileReader(file, StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
+                // 파일 한 행은 시간, 데스 수, 참가자 2~4명의 닉네임을 탭으로 구분함
                 String[] fields = line.split("\\t", -1);
                 if (fields.length < 4 || fields.length > 6) continue;
 
@@ -55,9 +57,11 @@ final class RankingStore {
                         entries.add(new Entry(millis, deaths, players));
                     }
                 } catch (NumberFormatException ignored) {
+                    // 숫자 형식이 잘못된 행만 건너뛰고 나머지 기록은 계속 읽음
                 }
             }
         } catch (FileNotFoundException e) {
+            // 첫 실행으로 기록 파일이 없으면 빈 목록 사용. 기존 파일 접근 실패는 호출부에 전달함
             if (file.exists()) throw e;
         }
         return entries;
@@ -81,6 +85,7 @@ final class RankingStore {
             this.players = players;
         }
 
+        // 클리어 시간이 짧은 순서로 정렬하고 동률이면 데스 수가 적은 기록 우선함
         private int compareTo(Entry other) {
             int timeOrder = Long.compare(millis, other.millis);
             return timeOrder == 0 ? Integer.compare(deaths, other.deaths) : timeOrder;
