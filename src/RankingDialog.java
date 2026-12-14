@@ -83,8 +83,10 @@ final class RankingDialog extends JDialog {
         JPanel records = new JPanel(new BorderLayout(0, 10));
         records.setOpaque(false);
         records.add(scroll, BorderLayout.CENTER);
-        records.add(label(model.getRowCount() == 0 ? "아직 클리어 기록이 없어요. 첫 모험을 시작해 보세요!"
-                : "총 " + model.getRowCount() + "개 팀의 클리어 기록", 13, WOOD), BorderLayout.SOUTH);
+        if (model.getRowCount() == 0) {
+            records.add(label("아직 클리어 기록이 없어요. 첫 모험을 시작해 보세요!", 13, WOOD),
+                    BorderLayout.SOUTH);
+        }
         panel.add(records, BorderLayout.CENTER);
 
         JButton back = new JButton(GameMenuDialog.loadButtonIcon("back.png"));

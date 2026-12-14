@@ -68,20 +68,20 @@ public class StartScreen extends JFrame {
             }
         });
 
-        title.setIcon(loadTitleIcon());
+        title.setIcon(loadTitleIcon("title.png", 400, 88));
         title.getAccessibleContext().setAccessibleName("키스플릿");
         title.setBounds(0, 45, 715, 88);
 
         host.setBounds(215, 152, 285, 49);
         join.setBounds(215, 215, 285, 49);
         exit.setBounds(215, 278, 285, 49);
-        settings.setBounds(640, 11, 65, 30);
+        settings.setBounds(610, 12, 90, 40);
 
         // 버튼 PNG에 글자가 포함되어 있어 별도 텍스트를 표시하지 않음
         host.setIcon(new ImageIcon(getClass().getResource("/images/start/host.png")));
         join.setIcon(new ImageIcon(getClass().getResource("/images/start/join.png")));
         exit.setIcon(new ImageIcon(getClass().getResource("/images/start/exit.png")));
-        settings.setIcon(new ImageIcon(getClass().getResource("/images/start/settings.png")));
+        settings.setIcon(loadTitleIcon("settings.png", 90, 40));
 
         for (JButton b : new JButton[]{host, join, exit, settings}) {
             b.setText("");
@@ -104,9 +104,9 @@ public class StartScreen extends JFrame {
         Music.play("lobby.wav");
     }
 
-    private ImageIcon loadTitleIcon() {
+    static ImageIcon loadTitleIcon(String filename, int maxWidth, int maxHeight) {
         try {
-            BufferedImage image = ImageIO.read(getClass().getResource("/images/start/title.png"));
+            BufferedImage image = ImageIO.read(StartScreen.class.getResource("/images/start/" + filename));
             int left = image.getWidth(), top = image.getHeight(), right = -1, bottom = -1;
             for (int y = 0; y < image.getHeight(); y++) {
                 for (int x = 0; x < image.getWidth(); x++) {
@@ -121,12 +121,12 @@ public class StartScreen extends JFrame {
             if (right >= left && bottom >= top) {
                 image = image.getSubimage(left, top, right - left + 1, bottom - top + 1);
             }
-            double scale = Math.min(400.0 / image.getWidth(), 88.0 / image.getHeight());
+            double scale = Math.min((double) maxWidth / image.getWidth(), (double) maxHeight / image.getHeight());
             return new ImageIcon(image.getScaledInstance(
                     Math.max(1, (int) Math.round(image.getWidth() * scale)),
                     Math.max(1, (int) Math.round(image.getHeight() * scale)), Image.SCALE_SMOOTH));
         } catch (IOException e) {
-            throw new IllegalStateException("Cannot load start title", e);
+            throw new IllegalStateException("Cannot load start title: " + filename, e);
         }
     }
 
