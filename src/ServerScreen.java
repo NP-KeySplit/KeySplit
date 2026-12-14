@@ -16,7 +16,6 @@ public class ServerScreen extends JFrame {
 
     private final Vector<ClientHandler> users = new Vector<>();
     private final RankingStore ranking = new RankingStore(new File("ranking.txt"));
-    private final ArrayList<String> gamePlayers = new ArrayList<>();
     private final JTextArea inputLog = new JTextArea();
 
     private final DefaultTableModel model =
@@ -29,27 +28,11 @@ public class ServerScreen extends JFrame {
             };
 
     private volatile boolean running;
-    private boolean gameStarted;
-    private boolean paused;
-    private long pauseStartNanos;
-    private long totalPausedNanos;
+    private final GameSession game = new GameSession(users, () -> running,
+            this::broadcast, this::append, ranking);
     // 닉네임 대신 접속 객체로 방장 구분. 퇴장 시 해당 객체를 기준으로 권한 승계함
     private ClientHandler host;
     private ServerSocket serverSocket;
-
-    // 이동 스레드 필드
-    private Thread movementThread;
-    private volatile boolean moving = false;      // 캐릭터의 연속 이동 여부. 스레드 자체의 실행 여부와는 별개임
-    private volatile char currentDirection = ' '; // 현재 이동 방향. 공백이면 방향이 지정되지 않은 상태임
-
-    private CharacterPoint position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
-    private int deathCount;
-    private long gameStartNanos;
-    private int stage = 1;
-    private List<Point> remainingKeys = new ArrayList<>();
-    private List<Obstacle> obstacles = new ArrayList<>();
-
-
 
     public ServerScreen(String ip, int port) {
         this.ip = ip;
@@ -143,7 +126,7 @@ public class ServerScreen extends JFrame {
             accept.start();
 
             // 서버 시작 시 이동 스레드도 한 번만 생성하여 대기시킴
-            ensureMovementThread();
+            game.ensureMovementThread();
 
         } catch (IOException e) {
 
@@ -266,7 +249,7 @@ public class ServerScreen extends JFrame {
     // 서버에서 검증한 채팅 메시지를 전체 참가자에게 전달함
     private void handleChat(ClientHandler user, String content) {
         synchronized (users) {
-            if (gameStarted && !paused) {
+            if (game.isStarted() && !game.isPaused()) {
                 user.send("CHAT_SYSTEM|채팅은 로비 또는 일시정지 중에 사용할 수 있습니다.");
                 return;
             }
@@ -291,7 +274,7 @@ public class ServerScreen extends JFrame {
     // 참가자 목록에서 귓속말 대상을 찾아 개별 전송함
     private void handleWhisper(ClientHandler sender, String arguments) {
         synchronized (users) {
-            if (gameStarted && !paused) {
+            if (game.isStarted() && !game.isPaused()) {
                 sender.send("CHAT_SYSTEM|귓속말은 로비 또는 일시정지 중에 사용할 수 있습니다.");
                 return;
             }
@@ -366,7 +349,7 @@ public class ServerScreen extends JFrame {
                 return;
             }
 
-            if (gameStarted) {
+            if (game.isStarted()) {
                 broadcast(
                         "STATUS|게임이 시작되어 키를 다시 배정할 수 없습니다.");
                 return;
@@ -442,7 +425,7 @@ public class ServerScreen extends JFrame {
                 return;
             }
 
-            if (gameStarted) return;
+            if (game.isStarted()) return;
 
             ArrayList<String> players = new ArrayList<>();
             boolean allReady = true;
@@ -463,26 +446,7 @@ public class ServerScreen extends JFrame {
                 return;
             }
 
-            gamePlayers.clear();
-            gamePlayers.addAll(players);
-            position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
-            deathCount = 0;
-            stage = 1;
-            remainingKeys = GameMap.createKeys(stage);
-            obstacles = GameMap.createObstacles(stage);
-            moving = false;
-            currentDirection = ' ';
-            paused = false;
-            pauseStartNanos = 0;
-            totalPausedNanos = 0;
-            gameStartNanos = System.nanoTime();
-            gameStarted = true;
-            append("[게임 시작] 참가자 "
-                    + gamePlayers.size() + "명 / 시작 신호 전송");
-
-            broadcast("GAME_STATE|STARTED");
-            broadcast("STAGE|" + stage);
-            broadcastPosition();
+            game.start(players);
         }
     }
 
@@ -493,22 +457,9 @@ public class ServerScreen extends JFrame {
                 requester.send("STATUS|방장만 일시정지와 재개를 할 수 있습니다.");
                 return;
             }
-            if (!gameStarted || paused == pause) return;
+            if (!game.isStarted() || game.isPaused() == pause) return;
 
-            long now = System.nanoTime();
-            if (pause) {
-                pauseStartNanos = now;
-                paused = true;
-            } else {
-                // 정지 구간을 누적하여 화면 시간과 최종 기록에서 동일하게 제외함
-                totalPausedNanos += now - pauseStartNanos;
-                pauseStartNanos = 0;
-                paused = false;
-            }
-            // 이동 여부와 방향은 보존하고 스레드만 대기시켜 재개 시 이전 움직임을 이어감
-            broadcast("GAME_STATE|" + (paused ? "PAUSED|" : "RESUMED|") + elapsedMillis());
-            // 상태 변경과 같은 잠금에서 대기 중인 이동 스레드를 깨워 재개 신호 유실 방지함
-            if (!paused) users.notifyAll();
+            game.setPaused(pause);
         }
     }
 
@@ -519,22 +470,10 @@ public class ServerScreen extends JFrame {
                 requester.send("STATUS|방장만 전체 참가자를 로비로 이동시킬 수 있습니다.");
                 return;
             }
-            if (!gameStarted || !paused) return;
+            if (!game.isStarted() || !game.isPaused()) return;
 
             // 중도 종료이므로 랭킹은 저장하지 않고 다음 게임에 필요한 상태 초기화함
-            gameStarted = false;
-            paused = false;
-            moving = false;
-            currentDirection = ' ';
-            gameStartNanos = 0;
-            pauseStartNanos = 0;
-            totalPausedNanos = 0;
-            stage = 1;
-            deathCount = 0;
-            position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
-            remainingKeys.clear();
-            obstacles.clear();
-            gamePlayers.clear();
+            game.returnToLobby();
             resetKeys();
 
             broadcastUsersAndKeys();
@@ -545,180 +484,10 @@ public class ServerScreen extends JFrame {
         }
     }
 
-    // users 잠금 안에서 호출하며 정지 중에는 정지 시작 시각을 기준으로 시간 고정함
-    private long elapsedMillis() {
-        long end = paused ? pauseStartNanos : System.nanoTime();
-        return (end - gameStartNanos - totalPausedNanos) / 1_000_000;
-    }
-
-    private void broadcastPosition() {
-        broadcast("POSITION|" + position.x + "|" + position.y);
-    }
-
-    private void handleKeyInput(ClientHandler user, String key, String state) {
-        synchronized (users) {
-            // 정지 중 들어온 키 입력도 서버에서 차단하여 위치와 방향 변경 방지함
-            if (!gameStarted || paused || user.assignedKeys.indexOf(key) < 0) return;
-
-            append("[키 입력] " + user.nickname + " : " + key + " " + state);
-            broadcast("INPUT|" + user.nickname + "|" + key + "|" + state);
-
-            if (!gameStarted) return;
-
-            if (state.equals("DOWN")) {
-                char dir = key.charAt(0);
-
-                // 이미 같은 방향으로 계속 전진 중이면 중복 입력 무시
-                if (moving && currentDirection == dir) {
-                    return;
-                }
-
-                // 새로운 방향으로 전환하고 연속 이동 시작
-                currentDirection = dir;
-                moving = true;
-                moveCharacter(dir);
-            }
-            // UP 상태일 때는 멈추지 않고 기존 방향으로 계속 이동해야 하므로 별도 처리 없음
-        }
-    }
-
-    // 캐릭터 이동 스레드 메서드
-    private synchronized void ensureMovementThread() {
-        if (movementThread != null && movementThread.isAlive()) {
-            return;
-        }
-
-        movementThread = new Thread(() -> {
-            while (running) {
-                try {
-                    Thread.sleep(4); // 반복마다 4ms 대기 후 장애물과 캐릭터 상태 갱신함
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    break;
-                }
-
-                synchronized (users) {
-                    // 정지 중에는 반복 확인 대신 대기함. wait 중에는 잠금이 풀려 통신 처리 가능함
-                    while (running && gameStarted && paused) {
-                        try {
-                            users.wait();
-                        } catch (InterruptedException e) {
-                            // 서버 종료 시 대기를 끝내고 이동 스레드 종료함
-                            Thread.currentThread().interrupt();
-                            return;
-                        }
-                    }
-                    // 깨어난 뒤에도 실행 상태를 확인하여 종료 또는 로비 복귀 시 갱신 방지함
-                    if (!running) return;
-                    if (!gameStarted) continue;
-                    for (int i = 0; i < obstacles.size(); i++) {
-                        Obstacle obs = obstacles.get(i);
-                        obs.update();
-                        broadcast("OBSTACLE|" + i + "|" + obs.dx + "|" + obs.dy);
-
-                        if (obs.isHit(position)) {
-                            handleDeath(position.x, position.y, "장애물에 닿아 시작 위치로 복귀했습니다.");
-                            break;
-                        }
-                    }
-
-                    char dir = currentDirection;
-                    if (gameStarted && moving && dir != ' ') {
-                        moveCharacter(dir);
-                    }
-                }
-            }
-        });
-
-        movementThread.setDaemon(true);
-        movementThread.start();
-    }
-
-    // 사망 처리를 모아 위치, 열쇠, 이동 상태와 전체 참가자 표시를 함께 갱신함
-    private void handleDeath(double crashX, double crashY, String logMsg) {
-        position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
-        remainingKeys = GameMap.createKeys(stage);
-        moving = false;
-        currentDirection = ' ';
-        append("[충돌] " + logMsg);
-        broadcast("COLLISION|" + crashX + "|" + crashY);
-        deathCount++;
-        broadcast("DEATH_COUNT|" + deathCount);
-        broadcastPosition();
-    }
-
-    private void moveCharacter(char direction) {
-        CharacterPoint previous = position;
-        CharacterPoint next = GameMap.move(stage, position, direction);
-        if (!next.equals(position)) {
-            double crashX = position.x;
-            double crashY = position.y;
-
-            position = next;
-            if (Double.compare(position.x, GameMap.START_COLUMN) == 0
-                    && Double.compare(position.y, GameMap.START_ROW) == 0) {
-                handleDeath(crashX, crashY, "벽에 닿아 시작 위치로 복귀했습니다.");
-                return;
-            }
-
-            // 실수 좌표를 가장 가까운 타일로 변환하여 열쇠 획득 여부 확인함
-            Point tile = new Point((int) (position.x + 0.5), (int) (position.y + 0.5));
-            if (remainingKeys.remove(tile)) {
-                append("[열쇠 획득] " + stage + "단계 | 남은 열쇠 " + remainingKeys.size() + "개");
-                broadcast("KEY_COLLECTED|" + tile.x + "|" + tile.y);
-            }
-
-            if (GameMap.isGoal(stage, position)) {
-                // 도착점에 있어도 현재 스테이지의 열쇠를 모두 모아야 통과 가능함
-                if (!remainingKeys.isEmpty()) {
-                    if (!GameMap.isGoal(stage, previous)) {
-                        broadcast("STATUS|열쇠를 모두 모아야 통과할 수 있습니다. 남은 열쇠 " + remainingKeys.size() + "개");
-                    }
-                    broadcastPosition();
-                    return;
-                }
-                moving = false;
-                currentDirection = ' ';
-                if (stage == GameMap.LAST_STAGE) {
-                    // 마지막 스테이지에서만 전체 플레이 시간을 계산하고 랭킹 저장함
-                    long clearMillis = elapsedMillis();
-                    gameStarted = false;
-                    broadcastPosition();
-                    append("[게임 클리어] " + stage + "/" + GameMap.LAST_STAGE
-                            + " 완료 | 총 데스 " + deathCount + "회");
-                    int rank = 0;
-                    try {
-                        rank = ranking.save(clearMillis, deathCount, gamePlayers);
-                    } catch (IOException e) {
-                        append("[랭킹 저장 실패] " + e.getMessage());
-                    }
-                    broadcast("GAME_CLEAR|" + deathCount + "|" + clearMillis + "|" + rank);
-                    return;
-                }
-                stage++;
-                remainingKeys = GameMap.createKeys(stage);
-                obstacles = GameMap.createObstacles(stage);
-                position = new CharacterPoint(GameMap.START_COLUMN, GameMap.START_ROW);
-                append("[스테이지 클리어] " + (stage - 1) + "/" + GameMap.LAST_STAGE
-                        + " 완료 → " + stage + "스테이지 시작 | 누적 데스 " + deathCount + "회");
-                broadcast("STAGE|" + stage);
-            }
-            broadcastPosition();
-        }
-    }
-
-
-
-    // 서버 종료
+    // Stop the session loop and close server connections.
     private void stopServer() {
         running = false;
-        moving = false;
-        currentDirection = ' ';
-
-        // 대기 중인 이동 스레드에 인터럽트를 보내 반복 종료함
-        if (movementThread != null) {
-            movementThread.interrupt();
-        }
+        game.stop();
 
         if (serverSocket != null) {
             try {
@@ -823,7 +592,7 @@ public class ServerScreen extends JFrame {
                 // 중복 검사와 닉네임 확정을 한번에 처리
                 synchronized (users) {
 
-                    if (gameStarted) {
+                    if (game.isStarted()) {
                         send("ERROR|게임이 이미 시작되어 "
                                 + "새로 참가할 수 없습니다.");
                         return;
@@ -909,7 +678,7 @@ public class ServerScreen extends JFrame {
                             continue;
                         }
 
-                        handleKeyInput(this, key, state);
+                        game.handleKeyInput(nickname, assignedKeys, key, state);
                     }
                 }
 
@@ -941,14 +710,7 @@ public class ServerScreen extends JFrame {
                         append("[퇴장] " + nickname);
                         // 참가자 변경 시 기존 키 배정을 비우고 진행 중인 게임을 대기 상태로 전환함
                         resetKeys();
-                        gameStarted = false;
-                        paused = false;
-                        pauseStartNanos = 0;
-                        totalPausedNanos = 0;
-                        // 참가자 퇴장으로 정지가 해제된 경우에도 이동 스레드의 대기를 풀어줌
-                        users.notifyAll();
-                        moving = false;          // 이동 스레드 정지
-                        currentDirection = ' ';  // 이동 방향 초기화
+                        game.playerLeft();
 
                         broadcastUsersAndKeys();
                         broadcast("GAME_STATE|WAITING");
