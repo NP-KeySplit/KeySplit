@@ -65,8 +65,7 @@ public class StartScreen extends JFrame {
         settings.addActionListener(new ActionListener() {
             @Override
             public void actionPerformed(ActionEvent e) {
-                JOptionPane.showMessageDialog(
-                        StartScreen.this, "설정은 이후에 구현합니다.");
+                new MusicSettingsDialog(StartScreen.this).setVisible(true);
             }
         });
 
