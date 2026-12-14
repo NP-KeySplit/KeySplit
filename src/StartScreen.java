@@ -1,3 +1,5 @@
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.*;
@@ -18,9 +20,7 @@ public class StartScreen extends JFrame {
         }
     };
 
-    private final JLabel title = new JLabel("WASD", SwingConstants.CENTER);
-    private final JLabel subtitle = new JLabel(
-            "2~4인 협동 키보드 게임", SwingConstants.CENTER);
+    private final JLabel title = new JLabel("", SwingConstants.CENTER);
 
     private final JButton host = new JButton("호스트");
     private final JButton join = new JButton("참여하기");
@@ -31,14 +31,13 @@ public class StartScreen extends JFrame {
     private boolean enteredLobby;
 
     public StartScreen() {
-        setTitle("WASD - 시작 화면");
+        setTitle("키스플릿 - 시작 화면");
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         setResizable(false);
         screen.setPreferredSize(new Dimension(715, 390));
         setContentPane(screen);
 
         screen.add(title);
-        screen.add(subtitle);
         screen.add(host);
         screen.add(join);
         screen.add(exit);
@@ -69,12 +68,9 @@ public class StartScreen extends JFrame {
             }
         });
 
-        title.setFont(new Font("Malgun Gothic", Font.BOLD, 44));
-        title.setForeground(new Color(9, 49, 106));
-        title.setBounds(0, 46, 715, 66);
-        subtitle.setFont(new Font("Malgun Gothic", Font.BOLD, 17));
-        subtitle.setForeground(new Color(9, 49, 106));
-        subtitle.setBounds(0, 114, 715, 28);
+        title.setIcon(loadTitleIcon());
+        title.getAccessibleContext().setAccessibleName("키스플릿");
+        title.setBounds(0, 45, 715, 88);
 
         host.setBounds(215, 152, 285, 49);
         join.setBounds(215, 215, 285, 49);
@@ -106,6 +102,32 @@ public class StartScreen extends JFrame {
             }
         });
         Music.play("lobby.wav");
+    }
+
+    private ImageIcon loadTitleIcon() {
+        try {
+            BufferedImage image = ImageIO.read(getClass().getResource("/images/start/title.png"));
+            int left = image.getWidth(), top = image.getHeight(), right = -1, bottom = -1;
+            for (int y = 0; y < image.getHeight(); y++) {
+                for (int x = 0; x < image.getWidth(); x++) {
+                    if ((image.getRGB(x, y) >>> 24) > 32) {
+                        left = Math.min(left, x);
+                        top = Math.min(top, y);
+                        right = Math.max(right, x);
+                        bottom = Math.max(bottom, y);
+                    }
+                }
+            }
+            if (right >= left && bottom >= top) {
+                image = image.getSubimage(left, top, right - left + 1, bottom - top + 1);
+            }
+            double scale = Math.min(400.0 / image.getWidth(), 88.0 / image.getHeight());
+            return new ImageIcon(image.getScaledInstance(
+                    Math.max(1, (int) Math.round(image.getWidth() * scale)),
+                    Math.max(1, (int) Math.round(image.getHeight() * scale)), Image.SCALE_SMOOTH));
+        } catch (IOException e) {
+            throw new IllegalStateException("Cannot load start title", e);
+        }
     }
 
     private void openHostDialog() {
