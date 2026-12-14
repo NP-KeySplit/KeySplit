@@ -277,6 +277,7 @@ public class LobbyScreen extends JFrame {
 
         pack();
         setLocationByPlatform(true);
+        Music.play("lobby.wav");
         startReceiving();
     }
 
@@ -450,6 +451,7 @@ public class LobbyScreen extends JFrame {
             gameStarted = true;
             updateButtons();
             gameScreen.start(assignedKeys);
+            Music.play("game.wav");
             if (!gameWindow.isVisible()) {
                 gameWindow.pack();
                 gameWindow.setLocationRelativeTo(null);
@@ -596,6 +598,7 @@ public class LobbyScreen extends JFrame {
         gameScreen.stopTimer();
         gameStarted = false;
         pressed.clear();
+        Music.play("lobby.wav");
         updateButtons();
         if (gameWindow.isVisible()) {
             setLocation(gameWindow.getLocation());
@@ -833,6 +836,8 @@ public class LobbyScreen extends JFrame {
         if (closing) return;
         closing = true;
         connected = false;
+        // 시작 화면을 다시 열기 전에 이전 음악의 오디오 자원부터 해제함
+        Music.stop();
         SwingUtilities.invokeLater(() -> {
             closeGameMenu();
             closePauseDialog();
