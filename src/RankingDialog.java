@@ -6,36 +6,17 @@ import java.awt.*;
 import java.awt.event.*;
 
 final class RankingDialog extends JDialog {
-    private static final Color WOOD = new Color(79, 43, 24);
-    private static final Color GOLD = new Color(193, 144, 62);
-    private static final Color CREAM = new Color(250, 238, 208);
-    private static final Color TEAL = new Color(32, 103, 101);
+    private static final Color WOOD = UiTheme.WOOD;
+    private static final Color GOLD = UiTheme.GOLD;
+    private static final Color CREAM = UiTheme.CREAM;
+    private static final Color TEAL = UiTheme.TEAL;
 
     RankingDialog(JFrame owner, DefaultTableModel model) {
         super(owner, "팀 랭킹", false);
         setDefaultCloseOperation(DISPOSE_ON_CLOSE);
         setUndecorated(true);
         setResizable(false);
-        JPanel panel = new JPanel(new BorderLayout(0, 18)) {
-            @Override
-            protected void paintComponent(Graphics g) {
-                super.paintComponent(g);
-                g.setColor(WOOD);
-                g.fillRect(0, 0, getWidth(), getHeight());
-                g.setColor(GOLD);
-                g.drawRect(5, 5, getWidth() - 11, getHeight() - 11);
-                g.setColor(CREAM);
-                g.fillRect(14, 14, getWidth() - 28, getHeight() - 28);
-                for (int x : new int[]{3, getWidth() - 23}) {
-                    for (int y : new int[]{3, getHeight() - 23}) {
-                        g.setColor(GOLD);
-                        g.fillRect(x, y, 20, 20);
-                        g.setColor(WOOD);
-                        g.fillRect(x + 5, y + 5, 10, 10);
-                    }
-                }
-            }
-        };
+        JPanel panel = new ThemePanel(new BorderLayout(0, 18));
         panel.setBorder(new EmptyBorder(30, 30, 26, 30));
         JLabel heading = new JLabel(LobbyScreen.loadLobbyIcon("ranking_title.png", 310, 90));
         heading.setHorizontalAlignment(SwingConstants.CENTER);
@@ -70,7 +51,6 @@ final class RankingDialog extends JDialog {
                             : row % 2 == 0 ? CREAM : new Color(243, 229, 199));
                     setForeground(column == 0 ? TEAL : WOOD);
                 }
-                setToolTipText(value == null ? null : value.toString());
                 return this;
             }
         });

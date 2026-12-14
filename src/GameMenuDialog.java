@@ -1,7 +1,4 @@
 import javax.swing.*;
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
-import java.io.IOException;
 import javax.swing.border.EmptyBorder;
 import javax.swing.border.LineBorder;
 import java.awt.*;
@@ -9,39 +6,13 @@ import java.awt.event.*;
 
 // 창 구성만 담당하며 서버 요청과 게임 상태 변경은 전달받은 리스너에서 처리함
 final class GameMenuDialog extends JDialog {
-    private static final Color WOOD = new Color(79, 43, 24);
-    private static final Color GOLD = new Color(193, 144, 62);
-    private static final Color CREAM = new Color(250, 238, 208);
-    private static final Color TEXT = new Color(78, 43, 25);
-    private static final Color MUTED = new Color(126, 94, 61);
-    private final JPanel panel = new JPanel(new BorderLayout(0, 20)) {
-        @Override
-        protected void paintComponent(Graphics g) {
-            super.paintComponent(g);
-            Graphics2D art = (Graphics2D) g.create();
-            art.setColor(WOOD);
-            art.fillRect(0, 0, getWidth(), getHeight());
-            art.setColor(GOLD);
-            art.drawRect(5, 5, getWidth() - 11, getHeight() - 11);
-            art.setPaint(new GradientPaint(0, 14, new Color(255, 247, 225),
-                    0, getHeight(), new Color(235, 213, 169)));
-            art.fillRect(14, 14, getWidth() - 28, getHeight() - 28);
-            art.setColor(GOLD);
-            art.drawRect(13, 13, getWidth() - 27, getHeight() - 27);
-            for (int x : new int[]{3, getWidth() - 23}) {
-                for (int y : new int[]{3, getHeight() - 23}) {
-                    art.setColor(GOLD);
-                    art.fillRect(x, y, 20, 20);
-                    art.setColor(WOOD);
-                    art.fillRect(x + 5, y + 5, 10, 10);
-                    art.setColor(new Color(238, 192, 100));
-                    art.fillRect(x + 8, y + 8, 4, 4);
-                }
-            }
-            art.dispose();
-        }
-    };
+    private static final Color WOOD = UiTheme.WOOD;
+    private static final Color GOLD = UiTheme.GOLD;
+    private static final Color TEXT = UiTheme.TEXT;
+    private static final Color MUTED = UiTheme.MUTED;
+    private final JPanel panel = new ThemePanel(new BorderLayout(0, 20), true);
     private JButton primaryButton;
+    private final JLabel heading;
 
     private GameMenuDialog(JFrame owner, String title, String description, JPanel chatPanel) {
         super(owner, title, false);
@@ -52,7 +23,7 @@ final class GameMenuDialog extends JDialog {
         panel.setBorder(new EmptyBorder(34, 38, 32, 38));
         JPanel message = new JPanel(new GridLayout(0, 1, 0, 12));
         message.setOpaque(false);
-        JLabel heading = label(title, 28f, TEXT);
+        heading = label(title, 28f, TEXT);
         heading.setBorder(new EmptyBorder(0, 0, 8, 0));
         message.add(heading);
         MouseAdapter drag = new MouseAdapter() {
@@ -83,6 +54,10 @@ final class GameMenuDialog extends JDialog {
     static GameMenuDialog createMenu(JFrame owner, boolean isHost,
             ActionListener closeAction, ActionListener pauseAction, ActionListener leaveAction) {
         GameMenuDialog dialog = new GameMenuDialog(owner, "게임 메뉴", "게임은 계속 진행 중입니다", null);
+        dialog.heading.setText("");
+        dialog.heading.setIcon(ImageUtils.loadIcon(GameMenuDialog.class,
+                "/images/game/menu_title.png", 360, 70, "Cannot load menu title"));
+        dialog.heading.getAccessibleContext().setAccessibleName(dialog.getTitle());
         KeyAdapter menuKeys = new KeyAdapter() {
             @Override
             public void keyPressed(KeyEvent e) {
@@ -120,6 +95,10 @@ final class GameMenuDialog extends JDialog {
             ActionListener resumeAction, ActionListener lobbyAction) {
         GameMenuDialog dialog = new GameMenuDialog(owner, "일시정지", isHost
                 ? "모두의 게임과 시간이 멈췄어요" : "방장이 게임을 일시정지했습니다", chatPanel);
+        dialog.heading.setText("");
+        dialog.heading.setIcon(ImageUtils.loadIcon(GameMenuDialog.class,
+                "/images/game/pause_title.png", 360, 70, "Cannot load pause title"));
+        dialog.heading.getAccessibleContext().setAccessibleName(dialog.getTitle());
         if (isHost) {
             JPanel buttons = new JPanel(new GridLayout(0, 1, 0, 10));
             buttons.setOpaque(false);
@@ -142,7 +121,6 @@ final class GameMenuDialog extends JDialog {
         button.setOpaque(false);
         button.setMargin(new Insets(2, 2, 2, 2));
         button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        button.setToolTipText(text);
         button.getAccessibleContext().setAccessibleName(text);
         if (primary) primaryButton = button;
         button.addActionListener(action);
@@ -150,30 +128,8 @@ final class GameMenuDialog extends JDialog {
     }
 
     static ImageIcon loadButtonIcon(String imageName) {
-        try {
-            BufferedImage image = ImageIO.read(GameMenuDialog.class.getResource("/images/game/" + imageName));
-            // Ignore transparent padding so every plaque has the same visible size.
-            int left = image.getWidth(), top = image.getHeight(), right = -1, bottom = -1;
-            for (int y = 0; y < image.getHeight(); y++) {
-                for (int x = 0; x < image.getWidth(); x++) {
-                    if ((image.getRGB(x, y) >>> 24) > 32) {
-                        left = Math.min(left, x);
-                        top = Math.min(top, y);
-                        right = Math.max(right, x);
-                        bottom = Math.max(bottom, y);
-                    }
-                }
-            }
-            if (right >= left && bottom >= top) {
-                image = image.getSubimage(left, top, right - left + 1, bottom - top + 1);
-            }
-            double scale = Math.min(326.0 / image.getWidth(), 56.0 / image.getHeight());
-            return new ImageIcon(image.getScaledInstance(
-                    Math.max(1, (int) Math.round(image.getWidth() * scale)),
-                    Math.max(1, (int) Math.round(image.getHeight() * scale)), Image.SCALE_SMOOTH));
-        } catch (IOException e) {
-            throw new IllegalStateException("Cannot load menu button: " + imageName, e);
-        }
+        return ImageUtils.loadIcon(GameMenuDialog.class, "/images/game/" + imageName,
+                326, 56, "Cannot load menu button: " + imageName);
     }
 
     private static JLabel label(String text, float size, Color color) {

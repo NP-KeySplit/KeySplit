@@ -1,5 +1,3 @@
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
 import javax.swing.*;
 import java.awt.*;
 import java.awt.event.*;
@@ -105,29 +103,8 @@ public class StartScreen extends JFrame {
     }
 
     static ImageIcon loadTitleIcon(String filename, int maxWidth, int maxHeight) {
-        try {
-            BufferedImage image = ImageIO.read(StartScreen.class.getResource("/images/start/" + filename));
-            int left = image.getWidth(), top = image.getHeight(), right = -1, bottom = -1;
-            for (int y = 0; y < image.getHeight(); y++) {
-                for (int x = 0; x < image.getWidth(); x++) {
-                    if ((image.getRGB(x, y) >>> 24) > 32) {
-                        left = Math.min(left, x);
-                        top = Math.min(top, y);
-                        right = Math.max(right, x);
-                        bottom = Math.max(bottom, y);
-                    }
-                }
-            }
-            if (right >= left && bottom >= top) {
-                image = image.getSubimage(left, top, right - left + 1, bottom - top + 1);
-            }
-            double scale = Math.min((double) maxWidth / image.getWidth(), (double) maxHeight / image.getHeight());
-            return new ImageIcon(image.getScaledInstance(
-                    Math.max(1, (int) Math.round(image.getWidth() * scale)),
-                    Math.max(1, (int) Math.round(image.getHeight() * scale)), Image.SCALE_SMOOTH));
-        } catch (IOException e) {
-            throw new IllegalStateException("Cannot load start title: " + filename, e);
-        }
+        return ImageUtils.loadIcon(StartScreen.class, "/images/start/" + filename,
+                maxWidth, maxHeight, "Cannot load start title: " + filename);
     }
 
     private void openHostDialog() {
