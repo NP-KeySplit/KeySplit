@@ -49,10 +49,18 @@ cd KeySplit
 
 ```text
 src/
-├── StartScreen.java   # 시작 화면, 서버 열기, 서버 접속
-├── ServerScreen.java  # 접속 관리, 키 배정, 입력 검증 및 전달
-├── LobbyScreen.java   # 참가자와 배정 키 표시, 시작 요청 및 키 입력 처리
-└── images/           # 화면과 캐릭터 이미지
+├── StartScreen.java
+├── ServerScreen.java
+├── LobbyScreen.java
+├── GameScreen.java
+├── GameSession.java
+├── GameClient.java
+├── ChatPanel.java
+├── ImageUtils.java
+├── ThemePanel.java
+├── UiTheme.java
+├── images/
+└── musics/
 ```
 
 <!-- 커밋 및 브랜치 컨벤션 시작 -->
@@ -90,16 +98,3 @@ fix/#18
 ## 팀
 
 **한마음 한뜻 (11조)** · 강호철, 유재민
-
-## 커밋 컨벤션
-
-커밋 메시지는 `타입: 변경 내용` 형식으로 작성합니다. 변경 내용은 한 줄로 짧게 적습니다.
-
-| 타입 | 용도 |
-| --- | --- |
-| `feat` | 기능 추가 |
-| `fix` | 버그 수정 |
-| `refactor` | 동작을 유지하면서 코드 구조 개선 |
-| `docs` | README 등 문서 수정 |
-| `test` | 테스트 추가 또는 수정 |
-| `chore` | 빌드, 개발 환경 등 프로젝트 설정 변경 |

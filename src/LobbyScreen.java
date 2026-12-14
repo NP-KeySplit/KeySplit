@@ -16,8 +16,6 @@ public class LobbyScreen extends JFrame {
     private static final Color LOBBY_MUTED = new Color(143, 122, 92);
 
 
-    private final String ip;
-    private final int port;
     private final String nickname;
 
     private final Image background = new ImageIcon(
@@ -78,8 +76,6 @@ public class LobbyScreen extends JFrame {
     // 시작 화면에서 확인한 닉네임과 연결된 소켓을 전달받음
     public LobbyScreen(String ip, int port, String nickname,
                        Socket socket, DataInputStream input, DataOutputStream output) {
-        this.ip = ip;
-        this.port = port;
         this.nickname = nickname;
         this.client = new GameClient(socket, input, output);
 

@@ -8,7 +8,6 @@ import java.awt.event.*;
 final class GameMenuDialog extends JDialog {
     private static final Color WOOD = UiTheme.WOOD;
     private static final Color GOLD = UiTheme.GOLD;
-    private static final Color CREAM = UiTheme.CREAM;
     private static final Color TEXT = UiTheme.TEXT;
     private static final Color MUTED = UiTheme.MUTED;
     private final JPanel panel = new ThemePanel(new BorderLayout(0, 20), true);
